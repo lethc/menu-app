@@ -26,6 +26,14 @@ Cualquiera puede fotografiar un QR y pedir desde su casa. Por eso el **primer pe
 
 Además: máximo 3 pedidos sin empezar por mesa, una sola llamada activa por mesa y el QR de una mesa se puede cambiar desde **Mesas y QR**.
 
+### Cuenta y pagos (contra los clientes que se van sin pagar)
+
+- **El cliente** ve su cuenta en vivo (pestaña **Cuenta**) y paga desde el celular: todo, dividido entre varias personas u otro monto. Con **Yape/Plin** ve el número del negocio, paga desde su app y toca **Ya pagué**. Con **efectivo/tarjeta** avisa al mozo para que venga a cobrar.
+- **Todo pago avisado por el cliente queda "por confirmar"**. El mozo o la caja revisan la notificación **en el celular del negocio** (nunca una captura de pantalla) y tocan **Llegó** o **No llegó**.
+- **La caja** ve las cuentas abiertas de los 3 pisos, cobra directamente (con cálculo de vuelto) y **una mesa solo se cierra cuando no debe nada**. Si ya está todo pagado y entregado, la cuenta se cierra sola.
+- **Alertas:** las cuentas con pagos por confirmar, las que *pidieron la cuenta* y las que *comieron y no pagaron* (todo entregado hace 20 min o más y con saldo) aparecen primero y resaltadas.
+- **"Se fue sin pagar"**: solo la caja o el administrador pueden registrarlo (así un mozo no puede quedarse con el efectivo y decir que se fueron). Se guarda el monto perdido y quién lo registró.
+
 ### Llamadas al mozo
 
 El cliente toca **Llamar al mozo** o **Pedir la cuenta**. El mozo del piso recibe un bip, toca **Voy** (sus compañeros ven que ya va alguien y el cliente lee *"Diego va en camino"*) y luego **Atendida**. Las llamadas sin respuesta por 3 minutos o más se marcan en rojo; el administrador ve las de los 3 pisos.
@@ -88,7 +96,7 @@ Requisitos: Node.js 20 o superior y MySQL o MariaDB.
    ```bash
    sudo mariadb < backend/database/setup.sql
    ```
-2. **Backend:**
+2. **Backend** (en `.env` también puedes cambiar el nombre del restaurante y el número de Yape/Plin):
    ```bash
    cd backend
    cp .env.example .env      # y cambia JWT_SECRET
@@ -126,7 +134,7 @@ El seed crea 3 pisos, 24 mesas (8 por piso), 13 platos y 11 empleados. **Todos u
 
 Para ver la carta como cliente: ingresa como administración → **Mesas y QR** → elige una mesa → **Abrir como cliente**.
 
-**Probar un pedido completo:** abre la carta de una mesa del 2.º piso (por ejemplo la 12) y envía un pedido. En otra pestaña ingresa como `mozo3@restaurante.test` (2.º piso) y toca **Aceptar**. Luego ingresa como `cocina1@restaurante.test` y toca **Empezar** y **Listo**. Vuelve como `mozo3` y toca **Entregado**. La sesión del personal es una por navegador: usa una ventana de incógnito si quieres tener cocina y mozo abiertos a la vez.
+**Probar un pedido completo:** abre la carta de una mesa del 2.º piso (por ejemplo la 12) y envía un pedido. En otra pestaña ingresa como `mozo3@restaurante.test` (2.º piso) y toca **Aceptar**. Luego ingresa como `cocina1@restaurante.test` y toca **Empezar** y **Listo**. Vuelve como `mozo3` y toca **Entregado**. Para pagar, abre la pestaña **Cuenta** en la carta del cliente; confirma el pago como `mozo3` (**Llegó**) o cobra el resto como `caja@restaurante.test`. La sesión del personal es una por navegador: usa una ventana de incógnito si quieres tener cocina y mozo abiertos a la vez.
 
 **Probar con el celular:** conéctalo al mismo WiFi y cambia `FRONTEND_URL` en `backend/.env` por la IP de tu computadora (por ejemplo `http://192.168.1.10:5173`). Reinicia el backend y escanea el QR desde la pantalla.
 
@@ -145,6 +153,13 @@ Para ver la carta como cliente: ingresa como administración → **Mesas y QR** 
 | PATCH | `/api/llamadas/:id` | mozo, admin |
 | GET | `/api/mesas/mi-piso` | mozo (solo su piso), admin |
 | POST | `/api/mesas/:id/abrir` | mozo, admin |
+| GET | `/api/publico/mesas/:token/cuenta` | cliente (QR) |
+| POST | `/api/publico/mesas/:token/pagos` | cliente (QR) |
+| GET | `/api/cuentas` | caja, admin · mozo (su piso) |
+| PATCH | `/api/cuentas/pagos/:pagoId` | caja, admin · mozo (su piso) |
+| POST | `/api/cuentas/:id/pagos` | caja, admin · mozo (su piso) |
+| POST | `/api/cuentas/:id/cerrar` | caja, admin · mozo (su piso) |
+| POST | `/api/cuentas/:id/fuga` | caja, admin |
 | GET | `/api/pedidos/cocina` | cocina, admin |
 | GET | `/api/pedidos/mozo` | mozo (solo su piso), admin |
 | PATCH | `/api/pedidos/:id/estado` | cocina: en_preparacion, listo · mozo: pendiente (aceptar), entregado, cancelado |
@@ -163,7 +178,7 @@ Para ver la carta como cliente: ingresa como administración → **Mesas y QR** 
 - [x] Estructura base: modelos, login con roles, carta, mesas por piso y QR
 - [x] Pedidos del cliente → cocina → mozo del piso, con seguimiento para el cliente
 - [x] Llamadas al mozo y protección contra pedidos falsos
-- [ ] Cuenta en vivo y pagos (efectivo, tarjeta, Yape/Plin)
-- [ ] Alerta de mesas con saldo pendiente y registro de "se fue sin pagar"
+- [x] Cuenta en vivo y pagos (efectivo, tarjeta, Yape/Plin)
+- [x] Alerta de mesas con saldo pendiente y registro de "se fue sin pagar"
 - [ ] Reportes: ventas, pérdidas y tiempos de atención por piso
 - [ ] (Opcional, IA) Predicción de demanda con regresión lineal y TensorFlow.js
