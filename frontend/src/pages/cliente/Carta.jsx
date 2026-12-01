@@ -13,6 +13,7 @@ import { useParams } from 'react-router-dom'
 import api, { mensajeDeError, soles } from '../../api'
 import Carrito from '../../components/cliente/Carrito'
 import ControlCantidad from '../../components/cliente/ControlCantidad'
+import LlamarMozo from '../../components/cliente/LlamarMozo'
 import MisPedidos from '../../components/cliente/MisPedidos'
 
 // Lee el carrito guardado de esta mesa: { platoId: cantidad }
@@ -82,10 +83,15 @@ export default function Carta() {
     try {
       // Solo se envían ids y cantidades: el precio lo calcula el backend.
       const items = lineas.map((l) => ({ platoId: l.plato.id, cantidad: l.cantidad }))
-      await api.post(`/publico/mesas/${token}/pedidos`, { items, nota })
+      const { data } = await api.post(`/publico/mesas/${token}/pedidos`, { items, nota })
       setCarrito({}) // vacía el carrito y lleva al cliente al seguimiento
       setVista('pedidos')
-      setAviso('¡Listo! Tu pedido llegó a la cocina.')
+      // El primer pedido de una mesa espera que el mozo confirme que está ocupada (contra pedidos falsos).
+      setAviso(
+        data.estado === 'por_confirmar'
+          ? '¡Listo! El mozo confirmará tu pedido en un momento y pasará a la cocina.'
+          : '¡Listo! Tu pedido llegó a la cocina.',
+      )
     } catch (e) {
       setAviso(mensajeDeError(e))
       cargarCarta() // por si algún plato se agotó mientras elegía
@@ -105,6 +111,8 @@ export default function Carta() {
         <h1 className="h3 mb-0">Mesa {datos.mesa.numero}</h1>
         <small className="text-muted">{datos.mesa.Piso.nombre}</small>
       </header>
+
+      <LlamarMozo token={token} />
 
       {/* Pestañas para cambiar de vista */}
       <ul className="nav nav-pills nav-fill mb-4">

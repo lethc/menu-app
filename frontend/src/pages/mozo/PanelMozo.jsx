@@ -1,33 +1,65 @@
 /**
  * PÁGINA: Panel del mozo (/mozo)
- * Pantalla del mozo en su celular. Solo muestra los pedidos de las mesas de SU piso
- * (el administrador ve los 3 pisos). Se actualiza sola cada 3 segundos.
- *   - "Para llevar": platos listos en cocina. Al dejarlos en la mesa toca "Entregado".
- *   - "En cocina":   pedidos que aún se preparan. Si el cliente se equivocó y la cocina
- *                    todavía no lo empezó, el mozo puede cancelarlo.
- * Suena un bip cada vez que un pedido de su piso queda listo.
+ * Pantalla del mozo en su celular. Solo muestra lo de SU piso (el administrador
+ * ve los 3 pisos). Se actualiza sola cada 3 segundos. Las secciones van en orden
+ * de urgencia:
+ *   1. Por confirmar: primer pedido de una mesa que nadie verificó. El mozo mira si
+ *      la mesa está ocupada: "Aceptar" lo manda a cocina; "Rechazar" si es una broma.
+ *   2. Llamadas: clientes que llaman al mozo o piden la cuenta.
+ *   3. Para llevar: platos listos en cocina. Al dejarlos en la mesa toca "Entregado".
+ *   4. En cocina: pedidos que aún se preparan (se pueden cancelar si no se empezaron).
+ *   5. Mesas del piso: libres u ocupadas; "Abrir" al sentar clientes.
+ * Suena un bip cuando aparece algo nuevo en las secciones 1, 2 o 3.
  */
 import { useRef, useState } from 'react'
 import api, { mensajeDeError } from '../../api'
+import Llamadas from '../../components/mozo/Llamadas'
+import MesasDelPiso from '../../components/mozo/MesasDelPiso'
 import TarjetaPedido from '../../components/TarjetaPedido'
 import { useAuth } from '../../context/AuthContext'
 import useIntervalo from '../../hooks/useIntervalo'
 import { sonarAviso } from '../../sonido'
 
+// Título de sección con un contador.
+function Titulo({ texto, cantidad, color }) {
+  return (
+    <h2 className="h5 mt-4">
+      {texto} <span className={`badge text-bg-${color}`}>{cantidad}</span>
+    </h2>
+  )
+}
+
 export default function PanelMozo() {
   const { empleado } = useAuth()
   const [pedidos, setPedidos] = useState([])
+  const [llamadas, setLlamadas] = useState([])
+  const [mesas, setMesas] = useState([])
   const [error, setError] = useState('')
-  const listosVistos = useRef(null) // ids de pedidos listos ya avisados
+  // Claves de lo urgente que ya vimos (por ejemplo "p5" = pedido 5, "l2" = llamada 2).
+  const urgentesVistos = useRef(null)
 
   async function cargar() {
     try {
-      const { data } = await api.get('/pedidos/mozo')
-      // Igual que en cocina: si aparece un pedido listo que no habíamos visto, suena el aviso.
-      const listos = data.filter((p) => p.estado === 'listo').map((p) => p.id)
-      if (listosVistos.current && listos.some((id) => !listosVistos.current.has(id))) sonarAviso()
-      listosVistos.current = new Set(listos)
-      setPedidos(data)
+      // Promise.all hace las 3 consultas al mismo tiempo y espera a que terminen todas.
+      const [resPedidos, resLlamadas, resMesas] = await Promise.all([
+        api.get('/pedidos/mozo'),
+        api.get('/llamadas'),
+        api.get('/mesas/mi-piso'),
+      ])
+
+      // Si aparece un pedido por confirmar, un pedido listo o una llamada que no habíamos visto, suena el aviso.
+      const urgentes = [
+        ...resPedidos.data.filter((p) => p.estado === 'por_confirmar' || p.estado === 'listo').map((p) => `p${p.id}${p.estado}`),
+        ...resLlamadas.data.filter((l) => l.estado === 'pendiente').map((l) => `l${l.id}`),
+      ]
+      if (urgentesVistos.current && urgentes.some((u) => !urgentesVistos.current.has(u))) sonarAviso()
+      // Se incluye el estado en la clave del pedido ("p5por_confirmar" y luego "p5listo") para que
+      // el mismo pedido vuelva a sonar cuando pasa de "por confirmar" a "listo".
+      urgentesVistos.current = new Set(urgentes)
+
+      setPedidos(resPedidos.data)
+      setLlamadas(resLlamadas.data)
+      setMesas(resMesas.data)
       setError('')
     } catch (e) {
       setError(mensajeDeError(e))
@@ -36,39 +68,88 @@ export default function PanelMozo() {
 
   useIntervalo(cargar, 3000) // consulta cada 3 segundos
 
-  async function cambiarEstado(pedido, estado) {
-    if (estado === 'cancelado' && !confirm(`¿Cancelar el pedido de la mesa ${pedido.Cuenta.Mesa.numero}?`)) return
+  // Ejecuta una acción en el backend, muestra el error si lo hay y recarga el panel.
+  async function ejecutar(peticion) {
     try {
-      await api.patch(`/pedidos/${pedido.id}/estado`, { estado })
+      await peticion()
     } catch (e) {
       setError(mensajeDeError(e))
     }
     cargar()
   }
 
-  // Se separa la lista en dos grupos para mostrar primero lo urgente (platos que se enfrían).
+  function cambiarPedido(pedido, estado) {
+    const mesa = pedido.Cuenta.Mesa.numero
+    if (estado === 'cancelado' && !confirm(`¿Rechazar o cancelar el pedido de la mesa ${mesa}?`)) return
+    ejecutar(() => api.patch(`/pedidos/${pedido.id}/estado`, { estado }))
+  }
+
+  const cambiarLlamada = (llamada, estado) => ejecutar(() => api.patch(`/llamadas/${llamada.id}`, { estado }))
+  const abrirMesa = (mesa) => ejecutar(() => api.post(`/mesas/${mesa.id}/abrir`))
+  // Las tres funciones reciben la petición como función flecha: ejecutar() decide cuándo llamarla
+  // y así el manejo de errores y la recarga se escriben una sola vez.
+
+  // Se separan los pedidos por estado para mostrar primero lo urgente.
+  const porConfirmar = pedidos.filter((p) => p.estado === 'por_confirmar')
   const paraLlevar = pedidos.filter((p) => p.estado === 'listo')
-  const enCocina = pedidos.filter((p) => p.estado !== 'listo')
+  const enCocina = pedidos.filter((p) => p.estado === 'pendiente' || p.estado === 'en_preparacion')
 
   return (
     <>
-      <h1 className="h3 mb-3">{empleado.Piso ? `Mis mesas · ${empleado.Piso.nombre}` : 'Pedidos de los 3 pisos'}</h1>
+      <h1 className="h3 mb-3">{empleado.Piso ? `Mis mesas · ${empleado.Piso.nombre}` : 'Los 3 pisos'}</h1>
       {error && <div className="alert alert-warning py-2">{error}</div>}
 
-      <h2 className="h5">
-        Para llevar a la mesa <span className="badge text-bg-info">{paraLlevar.length}</span>
-      </h2>
+      {/* 1. Por confirmar: solo se muestra si hay alguno */}
+      {porConfirmar.length > 0 && (
+        <>
+          <Titulo texto="Pedidos por confirmar" cantidad={porConfirmar.length} color="dark" />
+          <p className="small text-muted mb-2">
+            Primer pedido de una mesa. Verifica que la mesa esté ocupada antes de aceptarlo.
+          </p>
+          <div className="row row-cols-1 row-cols-md-2 g-3">
+            {porConfirmar.map((pedido) => (
+              <div key={pedido.id} className="col">
+                <TarjetaPedido pedido={pedido}>
+                  <div className="d-flex gap-2">
+                    <button
+                      type="button"
+                      className="btn btn-success flex-fill"
+                      onClick={() => cambiarPedido(pedido, 'pendiente')}
+                    >
+                      Aceptar
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-outline-danger"
+                      onClick={() => cambiarPedido(pedido, 'cancelado')}
+                    >
+                      Rechazar
+                    </button>
+                  </div>
+                </TarjetaPedido>
+              </div>
+            ))}
+          </div>
+        </>
+      )}
+
+      {/* 2. Llamadas */}
+      <Titulo texto="Llamadas" cantidad={llamadas.length} color="primary" />
+      <Llamadas llamadas={llamadas} empleadoId={empleado.id} onCambiar={cambiarLlamada} />
+
+      {/* 3. Para llevar */}
+      <Titulo texto="Para llevar a la mesa" cantidad={paraLlevar.length} color="info" />
       {paraLlevar.length === 0 ? (
         <p className="text-muted">No hay platos listos por ahora.</p>
       ) : (
-        <div className="row row-cols-1 row-cols-md-2 g-3 mb-4">
+        <div className="row row-cols-1 row-cols-md-2 g-3">
           {paraLlevar.map((pedido) => (
             <div key={pedido.id} className="col">
               <TarjetaPedido pedido={pedido}>
                 <button
                   type="button"
                   className="btn btn-success btn-lg"
-                  onClick={() => cambiarEstado(pedido, 'entregado')}
+                  onClick={() => cambiarPedido(pedido, 'entregado')}
                 >
                   Entregado
                 </button>
@@ -78,9 +159,8 @@ export default function PanelMozo() {
         </div>
       )}
 
-      <h2 className="h5 mt-4">
-        En cocina <span className="badge text-bg-secondary">{enCocina.length}</span>
-      </h2>
+      {/* 4. En cocina */}
+      <Titulo texto="En cocina" cantidad={enCocina.length} color="secondary" />
       {enCocina.length === 0 ? (
         <p className="text-muted">No hay pedidos en preparación.</p>
       ) : (
@@ -92,7 +172,7 @@ export default function PanelMozo() {
                   <button
                     type="button"
                     className="btn btn-outline-danger btn-sm"
-                    onClick={() => cambiarEstado(pedido, 'cancelado')}
+                    onClick={() => cambiarPedido(pedido, 'cancelado')}
                   >
                     Cancelar pedido
                   </button>
@@ -102,6 +182,10 @@ export default function PanelMozo() {
           ))}
         </div>
       )}
+
+      {/* 5. Mesas del piso */}
+      <h2 className="h5 mt-4">Mesas</h2>
+      <MesasDelPiso mesas={mesas} onAbrir={abrirMesa} />
     </>
   )
 }
