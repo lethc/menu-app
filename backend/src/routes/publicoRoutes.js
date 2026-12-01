@@ -10,5 +10,7 @@ const router = Router()
 router.get('/mesas/:token', publico.verCarta)
 router.get('/mesas/:token/pedidos', publico.verPedidos)
 router.post('/mesas/:token/pedidos', publico.crearPedido)
+router.get('/mesas/:token/llamadas', publico.verLlamada)
+router.post('/mesas/:token/llamadas', publico.llamarMozo)
 
 module.exports = router

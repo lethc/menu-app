@@ -1,7 +1,8 @@
 /**
  * CONTROLADOR DE PEDIDOS (PERSONAL)
  * - Cocina: ve los pedidos por preparar y los marca "en preparación" y "listo".
- * - Mozo:   ve los pedidos de SU piso, lleva los que están listos y los marca "entregado".
+ * - Mozo:   ve los pedidos de SU piso, confirma los primeros pedidos de cada mesa
+ *           (contra pedidos falsos), lleva los que están listos y los marca "entregado".
  * Cada cambio de estado guarda la hora, para medir después los tiempos de atención.
  */
 const { Cuenta, Mesa, Piso, Pedido, DetallePedido, Plato } = require('../models')
@@ -47,7 +48,7 @@ async function listarMozo(req, res) {
   const filtroMesa = rol === 'mozo' ? { pisoId } : undefined
 
   const pedidos = await Pedido.findAll({
-    where: { estado: ['pendiente', 'en_preparacion', 'listo'] }, // los entregados y cancelados ya no se muestran
+    where: { estado: ['por_confirmar', 'pendiente', 'en_preparacion', 'listo'] }, // los entregados y cancelados ya no se muestran
     include: incluirDetalle(filtroMesa),
     order: [['createdAt', 'ASC']],
   })
@@ -57,10 +58,13 @@ async function listarMozo(req, res) {
 // Qué cambios de estado están permitidos, desde qué estado y para qué roles.
 // Así un mozo no puede marcar "listo" un plato que la cocina no terminó, por ejemplo.
 const TRANSICIONES = {
+  // El mozo acepta el primer pedido de una mesa: pasa a la cocina y la mesa queda verificada.
+  pendiente: { desde: ['por_confirmar'], roles: ['mozo', 'admin'] },
   en_preparacion: { desde: ['pendiente'], roles: ['cocina', 'admin'], hora: 'preparandoEn' },
   listo: { desde: ['en_preparacion'], roles: ['cocina', 'admin'], hora: 'listoEn' },
   entregado: { desde: ['listo'], roles: ['mozo', 'admin'], hora: 'entregadoEn' },
-  cancelado: { desde: ['pendiente'], roles: ['mozo', 'admin'] }, // solo si la cocina aún no lo empezó
+  // Rechazar un pedido falso, o cancelar uno que la cocina aún no empezó.
+  cancelado: { desde: ['por_confirmar', 'pendiente'], roles: ['mozo', 'admin'] },
 }
 
 // PATCH /api/pedidos/:id/estado   Body: { estado: "listo" }
@@ -89,6 +93,10 @@ async function cambiarEstado(req, res) {
   // Guarda la hora del cambio en su columna. Ejemplo: estado "listo" → listoEn = ahora.
   if (regla.hora) cambios[regla.hora] = new Date()
   await pedido.update(cambios)
+
+  // Al aceptar el primer pedido, el mozo confirmó que la mesa está ocupada de verdad:
+  // los siguientes pedidos de esta cuenta irán directo a la cocina.
+  if (estado === 'pendiente') await pedido.Cuenta.update({ verificada: true })
 
   res.json({ id: pedido.id, estado: pedido.estado })
 }

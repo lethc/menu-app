@@ -4,10 +4,12 @@
  * - Crea mesas con un token aleatorio.
  * - Genera la imagen del QR de cada mesa (para imprimir y pegar en la mesa).
  * - Permite cambiar el QR si alguien lo copió o fotografió para hacer bromas.
+ * - Muestra al mozo las mesas de su piso (libres u ocupadas) y le permite "abrir" una mesa
+ *   al sentar a los clientes: así sus pedidos van directo a la cocina sin confirmación.
  */
 const crypto = require('crypto')
 const QRCode = require('qrcode')
-const { Mesa, Piso } = require('../models')
+const { sequelize, Mesa, Piso, Cuenta } = require('../models')
 
 // Genera 24 caracteres aleatorios, imposibles de adivinar.
 const nuevoToken = () => crypto.randomBytes(12).toString('hex')
@@ -52,4 +54,39 @@ async function regenerarQr(req, res) {
   res.json({ url: urlDeMesa(mesa) })
 }
 
-module.exports = { listarPisos, crear, verQr, regenerarQr }
+// GET /api/mesas/mi-piso → mesas del piso del mozo (el admin ve todas) con su cuenta abierta, si tiene
+async function listarMiPiso(req, res) {
+  const { rol, pisoId } = req.empleado
+  const mesas = await Mesa.findAll({
+    where: rol === 'mozo' ? { pisoId, activa: true } : { activa: true },
+    attributes: ['id', 'numero', 'capacidad', 'pisoId'],
+    include: [
+      { model: Piso, attributes: ['nombre'] },
+      // required: false = LEFT JOIN: también trae las mesas libres (sin cuenta abierta).
+      { model: Cuenta, where: { estado: 'abierta' }, required: false, attributes: ['id', 'verificada', 'createdAt'] },
+    ],
+    order: [['numero', 'ASC']],
+  })
+  res.json(mesas)
+}
+
+// POST /api/mesas/:id/abrir → el mozo sienta a los clientes y deja la mesa verificada
+async function abrirMesa(req, res) {
+  const mesa = await Mesa.findByPk(req.params.id)
+  if (!mesa) return res.status(404).json({ mensaje: 'Mesa no encontrada' })
+  if (req.empleado.rol === 'mozo' && mesa.pisoId !== req.empleado.pisoId) {
+    return res.status(403).json({ mensaje: 'Esta mesa es de otro piso' })
+  }
+
+  // Igual que al crear un pedido: se bloquea la mesa para no abrir dos cuentas a la vez.
+  const cuenta = await sequelize.transaction(async (t) => {
+    await Mesa.findByPk(mesa.id, { lock: t.LOCK.UPDATE, transaction: t })
+    const abierta = await Cuenta.findOne({ where: { mesaId: mesa.id, estado: 'abierta' }, transaction: t })
+    if (abierta) return abierta.update({ verificada: true }, { transaction: t })
+    return Cuenta.create({ mesaId: mesa.id, verificada: true }, { transaction: t })
+  })
+
+  res.json(cuenta)
+}
+
+module.exports = { listarPisos, crear, verQr, regenerarQr, listarMiPiso, abrirMesa }

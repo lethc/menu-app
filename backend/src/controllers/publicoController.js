@@ -4,7 +4,7 @@
  * la mesa se identifica con el token que viene en el QR.
  * Solo se devuelven los datos necesarios (attributes) para no exponer información interna.
  */
-const { sequelize, Mesa, Piso, Plato, Cuenta, Pedido, DetallePedido } = require('../models')
+const { sequelize, Mesa, Piso, Plato, Cuenta, Pedido, DetallePedido, Llamada, Empleado } = require('../models')
 
 // Límites para evitar abusos (por ejemplo, alguien que envía pedidos sin parar).
 const MAX_PLATOS_DISTINTOS = 20
@@ -94,14 +94,17 @@ async function crearPedido(req, res) {
     }
 
     const pendientes = await Pedido.count({
-      where: { cuentaId: cuenta.id, estado: 'pendiente' },
+      where: { cuentaId: cuenta.id, estado: ['por_confirmar', 'pendiente'] },
       transaction: t,
     })
     // Si la mesa ya tiene varios pedidos que la cocina ni siquiera ha empezado, no se acepta otro.
     // Se devuelve null y fuera de la transacción se responde con el error 429 (demasiadas peticiones).
     if (pendientes >= MAX_PEDIDOS_PENDIENTES) return null
 
-    const nuevo = await Pedido.create({ cuentaId: cuenta.id, nota: nota || null }, { transaction: t })
+    // Protección contra pedidos falsos: si ningún mozo verificó la mesa todavía,
+    // el pedido espera su confirmación ("por_confirmar") y no llega a la cocina.
+    const estado = cuenta.verificada ? 'pendiente' : 'por_confirmar'
+    const nuevo = await Pedido.create({ cuentaId: cuenta.id, nota: nota || null, estado }, { transaction: t })
     // bulkCreate inserta varias filas en una sola consulta: una por cada plato del pedido.
     // Se guarda el precio actual del plato (precioUnitario) por si mañana cambia en la carta.
     await DetallePedido.bulkCreate(
@@ -119,7 +122,9 @@ async function crearPedido(req, res) {
   if (!pedido) {
     return res.status(429).json({ mensaje: 'Espera a que la cocina reciba tus pedidos anteriores' })
   }
-  res.status(201).json({ id: pedido.id }) // 201 = Created (se creó un recurso nuevo)
+  // 201 = Created (se creó un recurso nuevo). Se devuelve el estado para que el cliente
+  // sepa si su pedido ya está en cocina o espera la confirmación del mozo.
+  res.status(201).json({ id: pedido.id, estado: pedido.estado })
 }
 
 // GET /api/publico/mesas/:token/pedidos
@@ -153,4 +158,45 @@ async function verPedidos(req, res) {
   res.json({ pedidos, total: Math.round(total * 100) / 100 })
 }
 
-module.exports = { verCarta, crearPedido, verPedidos }
+// Llamada activa = la que todavía no se atendió.
+const ACTIVA = ['pendiente', 'en_camino']
+
+// GET /api/publico/mesas/:token/llamadas
+// La llamada activa de la mesa (o null), para mostrar al cliente "Luis va en camino".
+async function verLlamada(req, res) {
+  const mesa = await buscarMesa(req.params.token)
+  if (!mesa) return res.status(404).json({ mensaje: 'Este código QR no es válido' })
+
+  const llamada = await Llamada.findOne({
+    where: { mesaId: mesa.id, estado: ACTIVA },
+    attributes: ['id', 'motivo', 'estado', 'createdAt'],
+    // Solo el nombre del mozo: el cliente no necesita más datos del empleado.
+    include: { model: Empleado, as: 'atendidaPor', attributes: ['nombre'] },
+  })
+  res.json(llamada) // null si no hay llamada activa
+}
+
+// POST /api/publico/mesas/:token/llamadas   Body: { motivo: "atencion" | "cuenta" }
+async function llamarMozo(req, res) {
+  const { motivo } = req.body
+  if (!['atencion', 'cuenta'].includes(motivo)) {
+    return res.status(400).json({ mensaje: 'Motivo no válido' })
+  }
+
+  const mesa = await buscarMesa(req.params.token)
+  if (!mesa) return res.status(404).json({ mensaje: 'Este código QR no es válido' })
+
+  // Si la mesa ya tiene una llamada activa no se crea otra: tocar el botón 10 veces
+  // no debe llenar el panel del mozo de avisos repetidos.
+  const activa = await Llamada.findOne({ where: { mesaId: mesa.id, estado: ACTIVA } })
+  if (activa) {
+    // Si primero llamó por "atención" y ahora pide la cuenta, se actualiza el motivo.
+    if (activa.motivo !== motivo) await activa.update({ motivo })
+    return res.json({ id: activa.id })
+  }
+
+  const llamada = await Llamada.create({ mesaId: mesa.id, motivo })
+  res.status(201).json({ id: llamada.id })
+}
+
+module.exports = { verCarta, crearPedido, verPedidos, verLlamada, llamarMozo }

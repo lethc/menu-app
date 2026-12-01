@@ -1,7 +1,8 @@
 /**
  * MODELO: Pedido → tabla "pedidos"
  * Cada vez que el cliente envía su carrito se crea un pedido.
- * El "estado" avanza así: pendiente → en_preparacion → listo → entregado.
+ * El "estado" avanza así: por_confirmar → pendiente → en_preparacion → listo → entregado.
+ * "por_confirmar" solo ocurre en el primer pedido de una mesa no verificada (ver Cuenta.js).
  * Los platos del pedido se guardan en DetallePedido.
  *
  * Además de la hora de creación (createdAt), se guarda la hora de cada cambio
@@ -16,7 +17,7 @@ const Pedido = sequelize.define(
   'Pedido',
   {
     estado: {
-      type: DataTypes.ENUM('pendiente', 'en_preparacion', 'listo', 'entregado', 'cancelado'),
+      type: DataTypes.ENUM('por_confirmar', 'pendiente', 'en_preparacion', 'listo', 'entregado', 'cancelado'),
       allowNull: false,
       defaultValue: 'pendiente',
     },

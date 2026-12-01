@@ -4,6 +4,12 @@
  * hasta que pagan. Agrupa todos sus pedidos y pagos.
  * Es la pieza clave contra los clientes que se van sin pagar:
  * mientras la cuenta tenga saldo, la mesa no se puede cerrar.
+ *
+ * "verificada" protege contra pedidos falsos: cualquiera puede fotografiar un QR y
+ * pedir desde su casa. Por eso, mientras un mozo no confirme que la mesa está ocupada,
+ * los pedidos quedan "por_confirmar" y no llegan a la cocina.
+ * La cuenta se verifica cuando el mozo acepta el primer pedido o abre la mesa al sentar
+ * a los clientes. Desde ese momento, los pedidos van directo a la cocina.
  */
 const { DataTypes } = require('sequelize')
 const sequelize = require('../config/database')
@@ -19,6 +25,7 @@ const Cuenta = sequelize.define(
       allowNull: false,
       defaultValue: 'abierta',
     },
+    verificada: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: false },
     cerradaEn: { type: DataTypes.DATE },
   },
   {
