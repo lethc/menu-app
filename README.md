@@ -7,6 +7,19 @@ Proyecto académico: sistema web para un restaurante de **3 pisos y 11 empleados
 
 El cliente escanea el QR de su mesa, ve la carta, pide, llama al mozo y paga desde su celular. Cada mozo atiende su piso y el encargado ve los tres pisos y las mesas con saldo pendiente.
 
+## Cómo funciona un pedido
+
+```
+Cliente (celular)        Cocina (tablet)              Mozo del piso (celular)
+─────────────────        ───────────────              ───────────────────────
+Elige platos y envía ──► aparece "Recibido" + bip
+                         toca "Empezar" ──► el cliente ve "En preparación"
+                         toca "Listo"   ──► aparece en "Para llevar" + bip
+                                                      toca "Entregado" ──► el cliente lo ve
+```
+
+Las pantallas se actualizan solas consultando la API cada pocos segundos (*polling*): cocina y mozo cada 3 s, el cliente cada 5 s.
+
 ## Stack
 
 | Parte | Tecnología |
@@ -39,7 +52,8 @@ menu-app-project/
 ├── frontend/
 │   └── src/
 │       ├── pages/             una carpeta por tipo de usuario: cliente, admin, mozo, cocina, caja
-│       ├── components/        barra superior y rutas protegidas
+│       ├── components/        barra superior, rutas protegidas, tarjeta de pedido y carrito
+│       ├── hooks/             useIntervalo (actualización automática)
 │       ├── context/           sesión del empleado
 │       └── api.js             cliente HTTP (axios)
 └── docker-compose.yml
@@ -70,6 +84,7 @@ Requisitos: Node.js 20 o superior y MySQL o MariaDB.
    cp .env.example .env      # y cambia JWT_SECRET
    npm install
    npm run db:seed           # crea las tablas y carga datos de prueba (borra lo que haya)
+   # npm run db:sync         # si cambiaste un modelo: agrega columnas nuevas SIN borrar datos
    npm run dev               # http://localhost:3001
    ```
 3. **Frontend** (en otra terminal):
@@ -101,6 +116,8 @@ El seed crea 3 pisos, 24 mesas (8 por piso), 13 platos y 11 empleados. **Todos u
 
 Para ver la carta como cliente: ingresa como administración → **Mesas y QR** → elige una mesa → **Abrir como cliente**.
 
+**Probar un pedido completo:** abre la carta de una mesa del 2.º piso (por ejemplo la 12) y envía un pedido. En otra pestaña ingresa como `cocina1@restaurante.test` y toca **Empezar** y **Listo**. Luego ingresa como `mozo3@restaurante.test` (2.º piso) y toca **Entregado**. La sesión del personal es una por navegador: usa una ventana de incógnito si quieres tener cocina y mozo abiertos a la vez.
+
 **Probar con el celular:** conéctalo al mismo WiFi y cambia `FRONTEND_URL` en `backend/.env` por la IP de tu computadora (por ejemplo `http://192.168.1.10:5173`). Reinicia el backend y escanea el QR desde la pantalla.
 
 ## API
@@ -111,6 +128,11 @@ Para ver la carta como cliente: ingresa como administración → **Mesas y QR** 
 | POST | `/api/auth/login` | público |
 | GET | `/api/auth/yo` | personal |
 | GET | `/api/publico/mesas/:token` | cliente (QR) |
+| POST | `/api/publico/mesas/:token/pedidos` | cliente (QR) |
+| GET | `/api/publico/mesas/:token/pedidos` | cliente (QR) |
+| GET | `/api/pedidos/cocina` | cocina, admin |
+| GET | `/api/pedidos/mozo` | mozo (solo su piso), admin |
+| PATCH | `/api/pedidos/:id/estado` | cocina: en_preparacion, listo · mozo: entregado, cancelado |
 | GET | `/api/platos` | personal |
 | POST / DELETE | `/api/platos`, `/api/platos/:id` | admin |
 | PUT | `/api/platos/:id` | admin, cocina |
@@ -124,8 +146,8 @@ Para ver la carta como cliente: ingresa como administración → **Mesas y QR** 
 ## Avance
 
 - [x] Estructura base: modelos, login con roles, carta, mesas por piso y QR
-- [ ] Pedidos del cliente → cocina
-- [ ] Panel del mozo por piso: llamadas y platos listos
+- [x] Pedidos del cliente → cocina → mozo del piso, con seguimiento para el cliente
+- [ ] Llamadas al mozo y protección contra pedidos falsos
 - [ ] Cuenta en vivo y pagos (efectivo, tarjeta, Yape/Plin)
 - [ ] Alerta de mesas con saldo pendiente y registro de "se fue sin pagar"
 - [ ] Reportes: ventas, pérdidas y tiempos de atención por piso
