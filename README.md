@@ -20,6 +20,16 @@ Elige platos y envía ──► aparece "Recibido" + bip
 
 Las pantallas se actualizan solas consultando la API cada pocos segundos (*polling*): cocina y mozo cada 3 s, el cliente cada 5 s.
 
+### Protección contra pedidos falsos
+
+Cualquiera puede fotografiar un QR y pedir desde su casa. Por eso el **primer pedido de una mesa** queda como *"Esperando al mozo"* y no llega a la cocina hasta que el mozo del piso confirma que la mesa está ocupada (**Aceptar**) o lo descarta (**Rechazar**). Desde ese momento la mesa queda *verificada* y sus siguientes pedidos van directo a la cocina. Si el mozo **abre la mesa** al sentar a los clientes, ni siquiera el primer pedido necesita confirmación.
+
+Además: máximo 3 pedidos sin empezar por mesa, una sola llamada activa por mesa y el QR de una mesa se puede cambiar desde **Mesas y QR**.
+
+### Llamadas al mozo
+
+El cliente toca **Llamar al mozo** o **Pedir la cuenta**. El mozo del piso recibe un bip, toca **Voy** (sus compañeros ven que ya va alguien y el cliente lee *"Diego va en camino"*) y luego **Atendida**. Las llamadas sin respuesta por 3 minutos o más se marcan en rojo; el administrador ve las de los 3 pisos.
+
 ## Stack
 
 | Parte | Tecnología |
@@ -116,7 +126,7 @@ El seed crea 3 pisos, 24 mesas (8 por piso), 13 platos y 11 empleados. **Todos u
 
 Para ver la carta como cliente: ingresa como administración → **Mesas y QR** → elige una mesa → **Abrir como cliente**.
 
-**Probar un pedido completo:** abre la carta de una mesa del 2.º piso (por ejemplo la 12) y envía un pedido. En otra pestaña ingresa como `cocina1@restaurante.test` y toca **Empezar** y **Listo**. Luego ingresa como `mozo3@restaurante.test` (2.º piso) y toca **Entregado**. La sesión del personal es una por navegador: usa una ventana de incógnito si quieres tener cocina y mozo abiertos a la vez.
+**Probar un pedido completo:** abre la carta de una mesa del 2.º piso (por ejemplo la 12) y envía un pedido. En otra pestaña ingresa como `mozo3@restaurante.test` (2.º piso) y toca **Aceptar**. Luego ingresa como `cocina1@restaurante.test` y toca **Empezar** y **Listo**. Vuelve como `mozo3` y toca **Entregado**. La sesión del personal es una por navegador: usa una ventana de incógnito si quieres tener cocina y mozo abiertos a la vez.
 
 **Probar con el celular:** conéctalo al mismo WiFi y cambia `FRONTEND_URL` en `backend/.env` por la IP de tu computadora (por ejemplo `http://192.168.1.10:5173`). Reinicia el backend y escanea el QR desde la pantalla.
 
@@ -130,9 +140,14 @@ Para ver la carta como cliente: ingresa como administración → **Mesas y QR** 
 | GET | `/api/publico/mesas/:token` | cliente (QR) |
 | POST | `/api/publico/mesas/:token/pedidos` | cliente (QR) |
 | GET | `/api/publico/mesas/:token/pedidos` | cliente (QR) |
+| GET / POST | `/api/publico/mesas/:token/llamadas` | cliente (QR) |
+| GET | `/api/llamadas` | mozo (solo su piso), admin |
+| PATCH | `/api/llamadas/:id` | mozo, admin |
+| GET | `/api/mesas/mi-piso` | mozo (solo su piso), admin |
+| POST | `/api/mesas/:id/abrir` | mozo, admin |
 | GET | `/api/pedidos/cocina` | cocina, admin |
 | GET | `/api/pedidos/mozo` | mozo (solo su piso), admin |
-| PATCH | `/api/pedidos/:id/estado` | cocina: en_preparacion, listo · mozo: entregado, cancelado |
+| PATCH | `/api/pedidos/:id/estado` | cocina: en_preparacion, listo · mozo: pendiente (aceptar), entregado, cancelado |
 | GET | `/api/platos` | personal |
 | POST / DELETE | `/api/platos`, `/api/platos/:id` | admin |
 | PUT | `/api/platos/:id` | admin, cocina |
@@ -147,7 +162,7 @@ Para ver la carta como cliente: ingresa como administración → **Mesas y QR** 
 
 - [x] Estructura base: modelos, login con roles, carta, mesas por piso y QR
 - [x] Pedidos del cliente → cocina → mozo del piso, con seguimiento para el cliente
-- [ ] Llamadas al mozo y protección contra pedidos falsos
+- [x] Llamadas al mozo y protección contra pedidos falsos
 - [ ] Cuenta en vivo y pagos (efectivo, tarjeta, Yape/Plin)
 - [ ] Alerta de mesas con saldo pendiente y registro de "se fue sin pagar"
 - [ ] Reportes: ventas, pérdidas y tiempos de atención por piso
