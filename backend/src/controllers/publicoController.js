@@ -4,7 +4,10 @@
  * la mesa se identifica con el token que viene en el QR.
  * Solo se devuelven los datos necesarios (attributes) para no exponer información interna.
  */
-const { sequelize, Mesa, Piso, Plato, Cuenta, Pedido, DetallePedido, Llamada, Empleado } = require('../models')
+const { Op } = require('sequelize')
+const { sequelize, Mesa, Piso, Plato, Cuenta, Pedido, DetallePedido, Llamada, Empleado, Pago } = require('../models')
+const restaurante = require('../config/restaurante')
+const { calcularCuenta, redondear } = require('../utils/cuentas')
 
 // Límites para evitar abusos (por ejemplo, alguien que envía pedidos sin parar).
 const MAX_PLATOS_DISTINTOS = 20
@@ -199,4 +202,91 @@ async function llamarMozo(req, res) {
   res.status(201).json({ id: llamada.id })
 }
 
-module.exports = { verCarta, crearPedido, verPedidos, verLlamada, llamarMozo }
+// Minutos que el cliente sigue viendo su cuenta como "pagada" después de que se cierra.
+const MINUTOS_CUENTA_CERRADA = 15
+const MAX_PAGOS_POR_CONFIRMAR = 5
+
+// GET /api/publico/mesas/:token/cuenta
+// La cuenta de la mesa: lo consumido (agrupado por plato), los pagos y lo que falta pagar.
+async function verCuenta(req, res) {
+  const mesa = await buscarMesa(req.params.token)
+  if (!mesa) return res.status(404).json({ mensaje: 'Este código QR no es válido' })
+
+  // Primero se busca la cuenta abierta. Si no hay, la que se cerró hace poco, para que el
+  // cliente que acaba de pagar vea "¡Gracias!" en lugar de una cuenta vacía.
+  let cuenta = await Cuenta.findOne({ where: { mesaId: mesa.id, estado: 'abierta' } })
+  if (!cuenta) {
+    const desde = new Date(Date.now() - MINUTOS_CUENTA_CERRADA * 60000)
+    cuenta = await Cuenta.findOne({
+      where: { mesaId: mesa.id, estado: 'cerrada', cerradaEn: { [Op.gte]: desde } }, // Op.gte = mayor o igual
+      order: [['cerradaEn', 'DESC']],
+    })
+  }
+  const yape = { numero: restaurante.yapeNumero, titular: restaurante.yapeTitular }
+  if (!cuenta) return res.json({ estado: null, yape })
+
+  const totales = await calcularCuenta(cuenta.id)
+
+  // Agrupa lo consumido por plato: 2 pedidos de "1 ceviche" se muestran como "2 × Ceviche".
+  const platos = await Plato.findAll({ attributes: ['id', 'nombre'] })
+  const lineas = {}
+  for (const pedido of totales.pedidos.filter((p) => p.estado !== 'cancelado')) {
+    for (const d of pedido.detalles) {
+      const clave = `${d.platoId}-${d.precioUnitario}`
+      lineas[clave] ??= { nombre: platos.find((p) => p.id === d.platoId)?.nombre, cantidad: 0, precio: d.precioUnitario }
+      lineas[clave].cantidad += d.cantidad
+    }
+  }
+
+  res.json({
+    estado: cuenta.estado,
+    consumido: totales.consumido,
+    pagado: totales.pagado,
+    porConfirmar: totales.porConfirmar,
+    saldo: totales.saldo,
+    lineas: Object.values(lineas),
+    pagos: totales.pagos
+      .filter((p) => p.estado !== 'rechazado')
+      .map((p) => ({ id: p.id, monto: p.monto, metodo: p.metodo, estado: p.estado })),
+    yape,
+  })
+}
+
+// POST /api/publico/mesas/:token/pagos   Body: { monto: 42.5, metodo: "yape" }
+// El cliente avisa que pagó (Yape/Plin) o que pagará (efectivo/tarjeta). Queda "pendiente"
+// hasta que el personal confirme. Varias personas de la mesa pueden pagar su parte.
+async function avisarPago(req, res) {
+  // Number() convierte el texto a número; si no es un número válido da NaN y "!(NaN > 0)" es true.
+  const monto = redondear(Number(req.body.monto))
+  const { metodo } = req.body
+  if (!['yape', 'plin', 'efectivo', 'tarjeta'].includes(metodo)) {
+    return res.status(400).json({ mensaje: 'Medio de pago no válido' })
+  }
+  if (!(monto > 0)) return res.status(400).json({ mensaje: 'El monto debe ser mayor que 0' })
+
+  const mesa = await buscarMesa(req.params.token)
+  if (!mesa) return res.status(404).json({ mensaje: 'Este código QR no es válido' })
+
+  const resultado = await sequelize.transaction(async (t) => {
+    // Bloqueo de la mesa: si dos amigos pagan a la vez, el segundo espera y ve el saldo actualizado.
+    await Mesa.findByPk(mesa.id, { lock: t.LOCK.UPDATE, transaction: t })
+    const cuenta = await Cuenta.findOne({ where: { mesaId: mesa.id, estado: 'abierta' }, transaction: t })
+    if (!cuenta) return { error: 'Tu mesa no tiene una cuenta abierta' }
+
+    const totales = await calcularCuenta(cuenta.id, t)
+    // Lo que todavía se puede pagar: el saldo menos lo que otros ya avisaron que pagaron.
+    const disponible = redondear(totales.saldo - totales.porConfirmar)
+    if (monto > disponible) return { error: `El monto máximo a pagar es S/ ${disponible.toFixed(2)}` }
+    if (totales.pagos.filter((p) => p.estado === 'pendiente').length >= MAX_PAGOS_POR_CONFIRMAR) {
+      return { error: 'Espera a que el personal confirme los pagos anteriores' }
+    }
+
+    const pago = await Pago.create({ cuentaId: cuenta.id, monto, metodo, origen: 'cliente' }, { transaction: t })
+    return { pago }
+  })
+
+  if (resultado.error) return res.status(409).json({ mensaje: resultado.error })
+  res.status(201).json({ id: resultado.pago.id })
+}
+
+module.exports = { verCarta, crearPedido, verPedidos, verLlamada, llamarMozo, verCuenta, avisarPago }

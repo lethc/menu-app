@@ -26,6 +26,7 @@ app.use('/api/publico', require('./routes/publicoRoutes'))
 app.use('/api/platos', require('./routes/platoRoutes'))
 app.use('/api/pedidos', require('./routes/pedidoRoutes')) // cocina y mozos
 app.use('/api/llamadas', require('./routes/llamadaRoutes')) // mozos
+app.use('/api/cuentas', require('./routes/cuentaRoutes')) // caja, mozos y admin
 app.use('/api/empleados', require('./routes/empleadoRoutes'))
 app.use('/api', require('./routes/mesaRoutes'))
 

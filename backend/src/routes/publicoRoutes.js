@@ -12,5 +12,7 @@ router.get('/mesas/:token/pedidos', publico.verPedidos)
 router.post('/mesas/:token/pedidos', publico.crearPedido)
 router.get('/mesas/:token/llamadas', publico.verLlamada)
 router.post('/mesas/:token/llamadas', publico.llamarMozo)
+router.get('/mesas/:token/cuenta', publico.verCuenta)
+router.post('/mesas/:token/pagos', publico.avisarPago)
 
 module.exports = router

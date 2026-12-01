@@ -43,7 +43,9 @@ DetallePedido.belongsTo(Pedido, { foreignKey: { name: 'pedidoId', allowNull: fal
 Plato.hasMany(DetallePedido, { foreignKey: { name: 'platoId', allowNull: false } })
 DetallePedido.belongsTo(Plato, { foreignKey: { name: 'platoId', allowNull: false } })
 
-// Quién confirmó el pago y quién atendió la llamada.
+// Quién confirmó el pago, quién cerró la cuenta (o registró la fuga) y quién atendió la llamada.
+// Guardar "quién" permite revisar después cualquier pago o pérdida (auditoría).
+Cuenta.belongsTo(Empleado, { as: 'cerradaPor', foreignKey: 'cerradaPorId' })
 Pago.belongsTo(Empleado, { as: 'confirmadoPor', foreignKey: 'confirmadoPorId' })
 Mesa.hasMany(Llamada, { foreignKey: { name: 'mesaId', allowNull: false } })
 Llamada.belongsTo(Mesa, { foreignKey: { name: 'mesaId', allowNull: false } })

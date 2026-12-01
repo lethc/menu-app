@@ -27,6 +27,8 @@ const Cuenta = sequelize.define(
     },
     verificada: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: false },
     cerradaEn: { type: DataTypes.DATE },
+    // Si los clientes se fueron sin pagar, cuánto dinero se perdió (para el reporte de pérdidas).
+    montoPerdido: { type: DataTypes.DECIMAL(10, 2) },
   },
   {
     tableName: 'cuentas',

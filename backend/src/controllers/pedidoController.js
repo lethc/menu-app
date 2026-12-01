@@ -6,6 +6,7 @@
  * Cada cambio de estado guarda la hora, para medir después los tiempos de atención.
  */
 const { Cuenta, Mesa, Piso, Pedido, DetallePedido, Plato } = require('../models')
+const { cerrarSiCorresponde } = require('../utils/cuentas')
 
 // Datos que se incluyen con cada pedido: sus platos y la mesa/piso de donde viene.
 // "where" permite filtrar por piso (se usa en el panel del mozo).
@@ -97,6 +98,9 @@ async function cambiarEstado(req, res) {
   // Al aceptar el primer pedido, el mozo confirmó que la mesa está ocupada de verdad:
   // los siguientes pedidos de esta cuenta irán directo a la cocina.
   if (estado === 'pendiente') await pedido.Cuenta.update({ verificada: true })
+
+  // Si la mesa ya había pagado todo y este era el último plato por entregar, la cuenta se cierra sola.
+  if (estado === 'entregado') await cerrarSiCorresponde(pedido.Cuenta, req.empleado.id)
 
   res.json({ id: pedido.id, estado: pedido.estado })
 }
