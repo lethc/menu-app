@@ -1,12 +1,14 @@
 /**
  * RUTAS PÚBLICAS → /api/publico
  * No usan verificarToken porque las llama el cliente, que no inicia sesión.
+ * La mesa se identifica con el token del QR que va en la URL.
  */
 const { Router } = require('express')
-const { verCarta } = require('../controllers/publicoController')
+const publico = require('../controllers/publicoController')
 
-// Rutas sin login: las usa el cliente desde su celular.
 const router = Router()
-router.get('/mesas/:token', verCarta)
+router.get('/mesas/:token', publico.verCarta)
+router.get('/mesas/:token/pedidos', publico.verPedidos)
+router.post('/mesas/:token/pedidos', publico.crearPedido)
 
 module.exports = router

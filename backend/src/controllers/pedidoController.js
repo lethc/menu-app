@@ -1,0 +1,96 @@
+/**
+ * CONTROLADOR DE PEDIDOS (PERSONAL)
+ * - Cocina: ve los pedidos por preparar y los marca "en preparación" y "listo".
+ * - Mozo:   ve los pedidos de SU piso, lleva los que están listos y los marca "entregado".
+ * Cada cambio de estado guarda la hora, para medir después los tiempos de atención.
+ */
+const { Cuenta, Mesa, Piso, Pedido, DetallePedido, Plato } = require('../models')
+
+// Datos que se incluyen con cada pedido: sus platos y la mesa/piso de donde viene.
+// "where" permite filtrar por piso (se usa en el panel del mozo).
+function incluirDetalle(filtroMesa) {
+  return [
+    {
+      model: DetallePedido,
+      as: 'detalles',
+      attributes: ['id', 'cantidad'],
+      include: { model: Plato, attributes: ['nombre'] },
+    },
+    {
+      model: Cuenta,
+      attributes: ['id'],
+      required: true, // INNER JOIN: si la mesa no cumple el filtro, el pedido no aparece
+      include: {
+        model: Mesa,
+        attributes: ['id', 'numero', 'pisoId'],
+        where: filtroMesa,
+        include: { model: Piso, attributes: ['numero', 'nombre'] },
+      },
+    },
+  ]
+}
+
+// GET /api/pedidos/cocina → por preparar, del más antiguo al más nuevo (el primero que llegó se atiende primero)
+async function listarCocina(req, res) {
+  const pedidos = await Pedido.findAll({
+    where: { estado: ['pendiente', 'en_preparacion'] },
+    include: incluirDetalle(),
+    order: [['createdAt', 'ASC']],
+  })
+  res.json(pedidos)
+}
+
+// GET /api/pedidos/mozo → pedidos activos del piso del mozo (el admin ve los 3 pisos)
+async function listarMozo(req, res) {
+  const { rol, pisoId } = req.empleado
+  // Operador ternario: si es mozo, filtra por su piso; si es admin, no filtra (undefined).
+  const filtroMesa = rol === 'mozo' ? { pisoId } : undefined
+
+  const pedidos = await Pedido.findAll({
+    where: { estado: ['pendiente', 'en_preparacion', 'listo'] }, // los entregados y cancelados ya no se muestran
+    include: incluirDetalle(filtroMesa),
+    order: [['createdAt', 'ASC']],
+  })
+  res.json(pedidos)
+}
+
+// Qué cambios de estado están permitidos, desde qué estado y para qué roles.
+// Así un mozo no puede marcar "listo" un plato que la cocina no terminó, por ejemplo.
+const TRANSICIONES = {
+  en_preparacion: { desde: ['pendiente'], roles: ['cocina', 'admin'], hora: 'preparandoEn' },
+  listo: { desde: ['en_preparacion'], roles: ['cocina', 'admin'], hora: 'listoEn' },
+  entregado: { desde: ['listo'], roles: ['mozo', 'admin'], hora: 'entregadoEn' },
+  cancelado: { desde: ['pendiente'], roles: ['mozo', 'admin'] }, // solo si la cocina aún no lo empezó
+}
+
+// PATCH /api/pedidos/:id/estado   Body: { estado: "listo" }
+async function cambiarEstado(req, res) {
+  const { estado } = req.body
+  const regla = TRANSICIONES[estado] // undefined si envían un estado que no existe
+  if (!regla) return res.status(400).json({ mensaje: 'Estado no válido' })
+  if (!regla.roles.includes(req.empleado.rol)) {
+    return res.status(403).json({ mensaje: 'No tienes permiso para este cambio' })
+  }
+
+  const pedido = await Pedido.findByPk(req.params.id, { include: { model: Cuenta, include: Mesa } })
+  if (!pedido) return res.status(404).json({ mensaje: 'Pedido no encontrado' })
+
+  // Un mozo solo puede tocar los pedidos de las mesas de su piso.
+  if (req.empleado.rol === 'mozo' && pedido.Cuenta.Mesa.pisoId !== req.empleado.pisoId) {
+    return res.status(403).json({ mensaje: 'Este pedido es de otro piso' })
+  }
+  // Evita saltos de estado y clics dobles: por ejemplo, marcar "listo" un pedido que nunca se empezó,
+  // o que dos cocineros toquen el mismo botón a la vez. 409 = conflicto con el estado actual.
+  if (!regla.desde.includes(pedido.estado)) {
+    return res.status(409).json({ mensaje: 'El pedido ya cambió de estado. Actualiza la pantalla.' })
+  }
+
+  const cambios = { estado }
+  // Guarda la hora del cambio en su columna. Ejemplo: estado "listo" → listoEn = ahora.
+  if (regla.hora) cambios[regla.hora] = new Date()
+  await pedido.update(cambios)
+
+  res.json({ id: pedido.id, estado: pedido.estado })
+}
+
+module.exports = { listarCocina, listarMozo, cambiarEstado }

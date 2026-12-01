@@ -7,7 +7,8 @@
   "scripts": {
     "dev": "node --watch src/server.js",
     "start": "node src/server.js",
-    "db:seed": "node src/database/seed.js"
+    "db:seed": "node src/database/seed.js",
+    "db:sync": "node src/database/sync.js"
   },
   "dependencies": {
     "bcryptjs": "^3.0.3",

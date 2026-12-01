@@ -19,9 +19,12 @@ app.use(express.json())
 // ---- Rutas ----
 // Ruta de prueba para comprobar que la API está viva.
 app.get('/api/salud', (req, res) => res.json({ ok: true }))
+// Cada app.use monta un grupo de rutas bajo un prefijo. Ejemplo: la ruta '/login'
+// de authRoutes queda disponible en '/api/auth/login'.
 app.use('/api/auth', require('./routes/authRoutes'))
 app.use('/api/publico', require('./routes/publicoRoutes'))
 app.use('/api/platos', require('./routes/platoRoutes'))
+app.use('/api/pedidos', require('./routes/pedidoRoutes')) // cocina y mozos
 app.use('/api/empleados', require('./routes/empleadoRoutes'))
 app.use('/api', require('./routes/mesaRoutes'))
 

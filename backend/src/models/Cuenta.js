@@ -21,7 +21,12 @@ const Cuenta = sequelize.define(
     },
     cerradaEn: { type: DataTypes.DATE },
   },
-  { tableName: 'cuentas' },
+  {
+    tableName: 'cuentas',
+    // Sequelize aplica reglas del inglés y convertiría "Cuenta" en "Cuentum".
+    // Aquí se fija el nombre para que en las respuestas aparezca como "Cuenta".
+    name: { singular: 'Cuenta', plural: 'Cuentas' },
+  },
 )
 
 module.exports = Cuenta
