@@ -7,16 +7,19 @@
  *      la mesa está ocupada: "Aceptar" lo manda a cocina; "Rechazar" si es una broma.
  *   2. Llamadas: clientes que llaman al mozo o piden la cuenta.
  *   3. Para llevar: platos listos en cocina. Al dejarlos en la mesa toca "Entregado".
- *   4. En cocina: pedidos que aún se preparan (se pueden cancelar si no se empezaron).
- *   5. Mesas del piso: libres u ocupadas; "Abrir" al sentar clientes.
- * Suena un bip cuando aparece algo nuevo en las secciones 1, 2 o 3.
+ *   4. Cuentas: pagos por confirmar, cobros y cierre de mesas de su piso.
+ *   5. En cocina: pedidos que aún se preparan (se pueden cancelar si no se empezaron).
+ *   6. Mesas del piso: libres u ocupadas; "Abrir" al sentar clientes.
+ * Suena un bip cuando aparece algo nuevo en las secciones 1, 2, 3 o un pago por confirmar.
  */
 import { useRef, useState } from 'react'
 import api, { mensajeDeError } from '../../api'
+import ListaCuentas from '../../components/cuentas/ListaCuentas'
 import Llamadas from '../../components/mozo/Llamadas'
 import MesasDelPiso from '../../components/mozo/MesasDelPiso'
 import TarjetaPedido from '../../components/TarjetaPedido'
 import { useAuth } from '../../context/AuthContext'
+import useAccionesCuenta from '../../hooks/useAccionesCuenta'
 import useIntervalo from '../../hooks/useIntervalo'
 import { sonarAviso } from '../../sonido'
 
@@ -34,23 +37,26 @@ export default function PanelMozo() {
   const [pedidos, setPedidos] = useState([])
   const [llamadas, setLlamadas] = useState([])
   const [mesas, setMesas] = useState([])
+  const [cuentas, setCuentas] = useState([])
   const [error, setError] = useState('')
   // Claves de lo urgente que ya vimos (por ejemplo "p5" = pedido 5, "l2" = llamada 2).
   const urgentesVistos = useRef(null)
 
   async function cargar() {
     try {
-      // Promise.all hace las 3 consultas al mismo tiempo y espera a que terminen todas.
-      const [resPedidos, resLlamadas, resMesas] = await Promise.all([
+      // Promise.all hace las 4 consultas al mismo tiempo y espera a que terminen todas.
+      const [resPedidos, resLlamadas, resMesas, resCuentas] = await Promise.all([
         api.get('/pedidos/mozo'),
         api.get('/llamadas'),
         api.get('/mesas/mi-piso'),
+        api.get('/cuentas'),
       ])
 
       // Si aparece un pedido por confirmar, un pedido listo o una llamada que no habíamos visto, suena el aviso.
       const urgentes = [
         ...resPedidos.data.filter((p) => p.estado === 'por_confirmar' || p.estado === 'listo').map((p) => `p${p.id}${p.estado}`),
         ...resLlamadas.data.filter((l) => l.estado === 'pendiente').map((l) => `l${l.id}`),
+        ...resCuentas.data.flatMap((c) => c.pagosPorConfirmar.map((p) => `$${p.id}`)),
       ]
       if (urgentesVistos.current && urgentes.some((u) => !urgentesVistos.current.has(u))) sonarAviso()
       // Se incluye el estado en la clave del pedido ("p5por_confirmar" y luego "p5listo") para que
@@ -60,6 +66,7 @@ export default function PanelMozo() {
       setPedidos(resPedidos.data)
       setLlamadas(resLlamadas.data)
       setMesas(resMesas.data)
+      setCuentas(resCuentas.data)
       setError('')
     } catch (e) {
       setError(mensajeDeError(e))
@@ -84,6 +91,8 @@ export default function PanelMozo() {
     ejecutar(() => api.patch(`/pedidos/${pedido.id}/estado`, { estado }))
   }
 
+  // Acciones de cobro compartidas con la caja (el mozo no puede registrar fugas).
+  const accionesCuenta = useAccionesCuenta(cargar, setError)
   const cambiarLlamada = (llamada, estado) => ejecutar(() => api.patch(`/llamadas/${llamada.id}`, { estado }))
   const abrirMesa = (mesa) => ejecutar(() => api.post(`/mesas/${mesa.id}/abrir`))
   // Las tres funciones reciben la petición como función flecha: ejecutar() decide cuándo llamarla
@@ -159,7 +168,19 @@ export default function PanelMozo() {
         </div>
       )}
 
-      {/* 4. En cocina */}
+      {/* 4. Cuentas abiertas de su piso (también las vacías, para poder liberar la mesa) */}
+      <Titulo
+        texto="Cuentas"
+        cantidad={cuentas.filter((c) => c.pagosPorConfirmar.length > 0).length}
+        color="warning"
+      />
+      <ListaCuentas
+        cuentas={cuentas}
+        puedeRegistrarFuga={false}
+        acciones={accionesCuenta}
+      />
+
+      {/* 5. En cocina */}
       <Titulo texto="En cocina" cantidad={enCocina.length} color="secondary" />
       {enCocina.length === 0 ? (
         <p className="text-muted">No hay pedidos en preparación.</p>
@@ -183,7 +204,7 @@ export default function PanelMozo() {
         </div>
       )}
 
-      {/* 5. Mesas del piso */}
+      {/* 6. Mesas del piso */}
       <h2 className="h5 mt-4">Mesas</h2>
       <MesasDelPiso mesas={mesas} onAbrir={abrirMesa} />
     </>

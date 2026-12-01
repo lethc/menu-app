@@ -1,9 +1,10 @@
 /**
  * PÁGINA: Carta del cliente (/mesa/:token)
- * Es lo que ve el cliente al escanear el QR de su mesa. Tiene tres vistas:
+ * Es lo que ve el cliente al escanear el QR de su mesa. Tiene cuatro vistas:
  *   - "carta":    los platos agrupados por categoría, con botón para agregarlos
  *   - "carrito":  lo elegido, la nota para la cocina y el botón para enviar
  *   - "pedidos":  el estado de lo que ya pidió y el total consumido
+ *   - "cuenta":   lo que debe la mesa y el pago desde el celular (Yape, Plin, efectivo, tarjeta)
  *
  * El carrito se guarda en localStorage: si el cliente recarga la página o se
  * le cierra el navegador, no pierde lo que había elegido.
@@ -14,6 +15,7 @@ import api, { mensajeDeError, soles } from '../../api'
 import Carrito from '../../components/cliente/Carrito'
 import ControlCantidad from '../../components/cliente/ControlCantidad'
 import LlamarMozo from '../../components/cliente/LlamarMozo'
+import MiCuenta from '../../components/cliente/MiCuenta'
 import MisPedidos from '../../components/cliente/MisPedidos'
 
 // Lee el carrito guardado de esta mesa: { platoId: cantidad }
@@ -30,7 +32,7 @@ export default function Carta() {
   // Estados: datos = mesa y platos (null mientras carga), error = mensaje si falla.
   const [datos, setDatos] = useState(null)
   const [error, setError] = useState('')
-  const [vista, setVista] = useState('carta') // 'carta' | 'carrito' | 'pedidos'
+  const [vista, setVista] = useState('carta') // 'carta' | 'carrito' | 'pedidos' | 'cuenta'
   // El carrito es un objeto { platoId: cantidad }. Ejemplo: { 4: 2, 9: 1 } = 2 ceviches y 1 chicha.
   // Se pasa una función a useState para que leerCarrito se ejecute solo la primera vez.
   const [carrito, setCarrito] = useState(() => leerCarrito(token))
@@ -118,8 +120,9 @@ export default function Carta() {
       <ul className="nav nav-pills nav-fill mb-4">
         {[
           ['carta', 'Carta'],
-          ['carrito', `Mi pedido${unidades ? ` (${unidades})` : ''}`],
-          ['pedidos', 'Seguimiento'],
+          ['carrito', `Pedido${unidades ? ` (${unidades})` : ''}`],
+          ['pedidos', 'Estado'],
+          ['cuenta', 'Cuenta'],
         ].map(([clave, texto]) => (
           <li key={clave} className="nav-item">
             <button
@@ -175,6 +178,8 @@ export default function Carta() {
       )}
 
       {vista === 'pedidos' && <MisPedidos token={token} />}
+
+      {vista === 'cuenta' && <MiCuenta token={token} />}
 
       {/* Barra fija abajo: aparece en la carta cuando hay algo en el carrito */}
       {vista === 'carta' && unidades > 0 && (
