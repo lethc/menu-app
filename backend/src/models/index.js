@@ -1,0 +1,63 @@
+/**
+ * REGISTRO DE MODELOS Y RELACIONES
+ * Importa todos los modelos y define cómo se relacionan entre sí:
+ *   - hasMany   → "uno a muchos" (un piso TIENE muchas mesas)
+ *   - belongsTo → el lado "muchos" guarda la llave foránea (la mesa PERTENECE a un piso)
+ * El resto del código importa los modelos desde aquí: require('../models')
+ */
+const sequelize = require('../config/database')
+const Piso = require('./Piso')
+const Mesa = require('./Mesa')
+const Empleado = require('./Empleado')
+const Plato = require('./Plato')
+const Cuenta = require('./Cuenta')
+const Pedido = require('./Pedido')
+const DetallePedido = require('./DetallePedido')
+const Pago = require('./Pago')
+const Llamada = require('./Llamada')
+
+// ---- Relaciones ----
+
+// Un piso tiene muchas mesas y muchos mozos asignados.
+Piso.hasMany(Mesa, { foreignKey: { name: 'pisoId', allowNull: false } })
+Mesa.belongsTo(Piso, { foreignKey: { name: 'pisoId', allowNull: false } })
+
+Piso.hasMany(Empleado, { foreignKey: 'pisoId' })
+Empleado.belongsTo(Piso, { foreignKey: 'pisoId' })
+
+// Una mesa tiene muchas cuentas a lo largo del día (una abierta a la vez).
+Mesa.hasMany(Cuenta, { foreignKey: { name: 'mesaId', allowNull: false } })
+Cuenta.belongsTo(Mesa, { foreignKey: { name: 'mesaId', allowNull: false } })
+
+// Una cuenta tiene pedidos y pagos.
+Cuenta.hasMany(Pedido, { foreignKey: { name: 'cuentaId', allowNull: false } })
+Pedido.belongsTo(Cuenta, { foreignKey: { name: 'cuentaId', allowNull: false } })
+
+Cuenta.hasMany(Pago, { foreignKey: { name: 'cuentaId', allowNull: false } })
+Pago.belongsTo(Cuenta, { foreignKey: { name: 'cuentaId', allowNull: false } })
+
+// Un pedido tiene varios platos (detalle).
+Pedido.hasMany(DetallePedido, { as: 'detalles', foreignKey: { name: 'pedidoId', allowNull: false } })
+DetallePedido.belongsTo(Pedido, { foreignKey: { name: 'pedidoId', allowNull: false } })
+
+Plato.hasMany(DetallePedido, { foreignKey: { name: 'platoId', allowNull: false } })
+DetallePedido.belongsTo(Plato, { foreignKey: { name: 'platoId', allowNull: false } })
+
+// Quién confirmó el pago y quién atendió la llamada.
+Pago.belongsTo(Empleado, { as: 'confirmadoPor', foreignKey: 'confirmadoPorId' })
+Mesa.hasMany(Llamada, { foreignKey: { name: 'mesaId', allowNull: false } })
+Llamada.belongsTo(Mesa, { foreignKey: { name: 'mesaId', allowNull: false } })
+Llamada.belongsTo(Empleado, { as: 'atendidaPor', foreignKey: 'atendidaPorId' })
+
+module.exports = {
+  sequelize,
+  Piso,
+  Mesa,
+  Empleado,
+  Plato,
+  Cuenta,
+  Pedido,
+  DetallePedido,
+  Pago,
+  Llamada,
+}

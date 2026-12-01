@@ -1,0 +1,40 @@
+# Levanta la base de datos y la API con Docker.
+#   docker compose up -d --build
+#   docker compose exec api npm run db:seed     (primera vez: crea tablas y datos de prueba)
+# El frontend se sigue ejecutando con "npm run dev" dentro de frontend/.
+services:
+  db:
+    image: mysql:8.4
+    environment:
+      MYSQL_ROOT_PASSWORD: root_dev
+      MYSQL_DATABASE: menu_app
+      MYSQL_USER: menu_app
+      MYSQL_PASSWORD: menu_app_dev
+    ports:
+      - "3306:3306"
+    volumes:
+      - datos_mysql:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      interval: 5s
+      retries: 10
+
+  api:
+    build: ./backend
+    environment:
+      PORT: 3001
+      DB_HOST: db
+      DB_PORT: 3306
+      DB_NAME: menu_app
+      DB_USER: menu_app
+      DB_PASSWORD: menu_app_dev
+      JWT_SECRET: cambia-esta-clave-en-produccion
+      FRONTEND_URL: http://localhost:5173
+    ports:
+      - "3001:3001"
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  datos_mysql:
