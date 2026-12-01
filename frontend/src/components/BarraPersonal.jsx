@@ -37,6 +37,12 @@ export default function BarraPersonal() {
               <Link className="nav-link text-light" to="/admin/mesas">
                 Mesas y QR
               </Link>
+              <Link className="nav-link text-light" to="/cocina">
+                Cocina
+              </Link>
+              <Link className="nav-link text-light" to="/mozo">
+                Mozos
+              </Link>
             </div>
           )}
 

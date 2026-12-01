@@ -1,32 +1,96 @@
 /**
  * PÁGINA: Carta del cliente (/mesa/:token)
- * Es lo que ve el cliente al escanear el QR de su mesa.
- * 1. Lee el token de la URL con useParams().
- * 2. Pide al backend la mesa y los platos disponibles.
- * 3. Muestra los platos agrupados por categoría.
- * En la fase 2 se agregan el carrito, el envío del pedido y su seguimiento.
+ * Es lo que ve el cliente al escanear el QR de su mesa. Tiene tres vistas:
+ *   - "carta":    los platos agrupados por categoría, con botón para agregarlos
+ *   - "carrito":  lo elegido, la nota para la cocina y el botón para enviar
+ *   - "pedidos":  el estado de lo que ya pidió y el total consumido
+ *
+ * El carrito se guarda en localStorage: si el cliente recarga la página o se
+ * le cierra el navegador, no pierde lo que había elegido.
  */
 import { useEffect, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import api, { mensajeDeError, soles } from '../../api'
+import Carrito from '../../components/cliente/Carrito'
+import ControlCantidad from '../../components/cliente/ControlCantidad'
+import MisPedidos from '../../components/cliente/MisPedidos'
+
+// Lee el carrito guardado de esta mesa: { platoId: cantidad }
+function leerCarrito(token) {
+  try {
+    return JSON.parse(localStorage.getItem(`carrito-${token}`)) || {}
+  } catch {
+    return {}
+  }
+}
 
 export default function Carta() {
   const { token } = useParams()
-  // Estados: datos = respuesta del backend (null mientras carga), error = mensaje si falla.
+  // Estados: datos = mesa y platos (null mientras carga), error = mensaje si falla.
   const [datos, setDatos] = useState(null)
   const [error, setError] = useState('')
+  const [vista, setVista] = useState('carta') // 'carta' | 'carrito' | 'pedidos'
+  // El carrito es un objeto { platoId: cantidad }. Ejemplo: { 4: 2, 9: 1 } = 2 ceviches y 1 chicha.
+  // Se pasa una función a useState para que leerCarrito se ejecute solo la primera vez.
+  const [carrito, setCarrito] = useState(() => leerCarrito(token))
+  const [aviso, setAviso] = useState('') // mensaje de éxito o error al enviar el pedido
 
-  // useEffect se ejecuta al abrir la página (y si cambia el token): carga la carta.
-  useEffect(() => {
-    api
+  // Carga la carta al abrir la página.
+  function cargarCarta() {
+    return api
       .get(`/publico/mesas/${token}`)
       .then((res) => setDatos(res.data))
       .catch((e) => setError(mensajeDeError(e)))
+  }
+
+  useEffect(() => {
+    cargarCarta()
   }, [token])
+
+  // Cada vez que cambia el carrito, se guarda en localStorage.
+  useEffect(() => {
+    localStorage.setItem(`carrito-${token}`, JSON.stringify(carrito))
+  }, [carrito, token])
 
   // Mientras no hay datos se muestra un mensaje; así evitamos leer datos.mesa cuando aún es null.
   if (error) return <div className="container mt-5 alert alert-warning">{error}</div>
   if (!datos) return <div className="container mt-5 text-muted">Cargando carta…</div>
+
+  // Cambia la cantidad de un plato. Con 0 se quita del carrito.
+  function cambiarCantidad(platoId, cantidad) {
+    // Se crea una COPIA del carrito ({ ...anterior }) en lugar de modificar el original:
+    // React solo vuelve a dibujar la pantalla si el estado es un objeto nuevo.
+    setCarrito((anterior) => {
+      const nuevo = { ...anterior }
+      if (cantidad <= 0) delete nuevo[platoId]
+      else nuevo[platoId] = cantidad
+      return nuevo
+    })
+  }
+
+  // Convierte el carrito { platoId: cantidad } en líneas con los datos del plato.
+  // Si un plato se agotó y ya no está en la carta, se ignora.
+  const lineas = Object.entries(carrito)
+    .map(([id, cantidad]) => ({ plato: datos.platos.find((p) => p.id === Number(id)), cantidad }))
+    .filter((linea) => linea.plato)
+  // reduce recorre la lista acumulando un valor: aquí, el total de unidades y el total en soles.
+  const unidades = lineas.reduce((suma, l) => suma + l.cantidad, 0)
+  const total = lineas.reduce((suma, l) => suma + l.plato.precio * l.cantidad, 0)
+
+  async function enviarPedido(nota) {
+    setAviso('')
+    try {
+      // Solo se envían ids y cantidades: el precio lo calcula el backend.
+      const items = lineas.map((l) => ({ platoId: l.plato.id, cantidad: l.cantidad }))
+      await api.post(`/publico/mesas/${token}/pedidos`, { items, nota })
+      setCarrito({}) // vacía el carrito y lleva al cliente al seguimiento
+      setVista('pedidos')
+      setAviso('¡Listo! Tu pedido llegó a la cocina.')
+    } catch (e) {
+      setAviso(mensajeDeError(e))
+      cargarCarta() // por si algún plato se agotó mientras elegía
+    }
+  }
 
   // Agrupa los platos por categoría: { Entradas: [...], Fondos: [...] }
   const porCategoria = {}
@@ -36,30 +100,84 @@ export default function Carta() {
   }
 
   return (
-    <div className="container py-4" style={{ maxWidth: 640 }}>
-      <header className="mb-4">
+    <div className="container py-4" style={{ maxWidth: 640, paddingBottom: 96 }}>
+      <header className="mb-3">
         <h1 className="h3 mb-0">Mesa {datos.mesa.numero}</h1>
         <small className="text-muted">{datos.mesa.Piso.nombre}</small>
       </header>
 
-      {Object.entries(porCategoria).map(([categoria, platos]) => (
-        <section key={categoria} className="mb-4">
-          <h2 className="h5 border-bottom pb-2">{categoria}</h2>
-          <ul className="list-group">
-            {platos.map((plato) => (
-              <li key={plato.id} className="list-group-item d-flex justify-content-between align-items-start">
-                <div>
-                  <div className="fw-semibold">{plato.nombre}</div>
-                  {plato.descripcion && <small className="text-muted">{plato.descripcion}</small>}
-                </div>
-                <span className="fw-semibold text-nowrap ms-3">{soles(plato.precio)}</span>
-              </li>
-            ))}
-          </ul>
-        </section>
-      ))}
+      {/* Pestañas para cambiar de vista */}
+      <ul className="nav nav-pills nav-fill mb-4">
+        {[
+          ['carta', 'Carta'],
+          ['carrito', `Mi pedido${unidades ? ` (${unidades})` : ''}`],
+          ['pedidos', 'Seguimiento'],
+        ].map(([clave, texto]) => (
+          <li key={clave} className="nav-item">
+            <button
+              type="button"
+              className={`nav-link w-100 ${vista === clave ? 'active' : ''}`}
+              onClick={() => {
+                setVista(clave)
+                setAviso('')
+              }}
+            >
+              {texto}
+            </button>
+          </li>
+        ))}
+      </ul>
 
-      <div className="alert alert-info small">Próximamente: pedir, llamar al mozo y pagar desde aquí.</div>
+      {aviso && (
+        <div className={`alert ${aviso.startsWith('¡Listo!') ? 'alert-success' : 'alert-danger'} py-2`}>
+          {aviso}
+        </div>
+      )}
+
+      {/* Renderizado condicional: según "vista" se muestra una sola de las tres secciones */}
+      {vista === 'carta' &&
+        Object.entries(porCategoria).map(([categoria, platos]) => (
+          <section key={categoria} className="mb-4">
+            <h2 className="h5 border-bottom pb-2">{categoria}</h2>
+            <ul className="list-group">
+              {platos.map((plato) => (
+                <li key={plato.id} className="list-group-item d-flex justify-content-between align-items-center">
+                  <div className="me-3">
+                    <div className="fw-semibold">{plato.nombre}</div>
+                    {plato.descripcion && <small className="text-muted d-block">{plato.descripcion}</small>}
+                    <span className="fw-semibold">{soles(plato.precio)}</span>
+                  </div>
+                  <ControlCantidad
+                    cantidad={carrito[plato.id] || 0}
+                    onCambiar={(c) => cambiarCantidad(plato.id, c)}
+                  />
+                </li>
+              ))}
+            </ul>
+          </section>
+        ))}
+
+      {vista === 'carrito' && (
+        <Carrito
+          lineas={lineas}
+          onCambiar={cambiarCantidad}
+          onEnviar={enviarPedido}
+          onVolver={() => setVista('carta')}
+        />
+      )}
+
+      {vista === 'pedidos' && <MisPedidos token={token} />}
+
+      {/* Barra fija abajo: aparece en la carta cuando hay algo en el carrito */}
+      {vista === 'carta' && unidades > 0 && (
+        <div className="fixed-bottom p-3 bg-white border-top shadow">
+          <div className="container" style={{ maxWidth: 640 }}>
+            <button type="button" className="btn btn-success btn-lg w-100" onClick={() => setVista('carrito')}>
+              Ver mi pedido ({unidades}) · {soles(total)}
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   )
 }
