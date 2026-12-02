@@ -159,6 +159,8 @@ Para ver la carta como cliente: ingresa como administración → **Mesas y QR** 
 
 **Probar con el celular:** conéctalo al mismo WiFi y cambia `FRONTEND_URL` en `backend/.env` por la IP de tu computadora (por ejemplo `http://192.168.1.10:5173`). Reinicia el backend y escanea el QR desde la pantalla.
 
+**Probar desde otra red:** ejecuta `npm run build` en `frontend` y `npm run menu:publico` en `backend`. En otra terminal, inicia `cloudflared tunnel --url http://127.0.0.1:3002`. Pon la URL HTTPS que devuelve el túnel en `PUBLIC_MENU_URL` en `backend/.env`, reinicia la API del personal y vuelve a abrir el QR en **Mesas y QR**. El enlace temporal funciona mientras la PC, la base de datos, el menú público y el túnel sigan activos. Si vuelves a crear el túnel, actualiza la URL y los QR.
+
 ## API
 
 | Método | Ruta | Quién |
