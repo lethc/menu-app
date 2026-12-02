@@ -105,43 +105,45 @@ export default function Platos() {
         </div>
       </div>
 
-      <table className="table table-hover bg-white align-middle">
-        <thead>
-          <tr>
-            <th>Plato</th>
-            <th>Categoría</th>
-            <th className="text-end">Precio</th>
-            <th>Estado</th>
-            <th />
-          </tr>
-        </thead>
-        <tbody>
-          {platos.map((plato) => (
-            <tr key={plato.id}>
-              <td>
-                {plato.nombre}
-                {plato.descripcion && <div className="small text-muted">{plato.descripcion}</div>}
-              </td>
-              <td>{plato.categoria}</td>
-              <td className="text-end">{soles(plato.precio)}</td>
-              <td>
-                <button
-                  type="button"
-                  className={`btn btn-sm ${plato.disponible ? 'btn-success' : 'btn-outline-secondary'}`}
-                  onClick={() => cambiarDisponible(plato)}
-                >
-                  {plato.disponible ? 'Disponible' : 'Agotado'}
-                </button>
-              </td>
-              <td className="text-end">
-                <button type="button" className="btn btn-sm btn-outline-danger" onClick={() => eliminar(plato)}>
-                  Eliminar
-                </button>
-              </td>
+      <div className="table-responsive carta-admin-tabla">
+        <table className="table table-hover bg-white align-middle">
+          <thead>
+            <tr>
+              <th>Plato</th>
+              <th>Categoría</th>
+              <th className="text-end">Precio</th>
+              <th>Estado</th>
+              <th />
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {platos.map((plato) => (
+              <tr key={plato.id}>
+                <td>
+                  {plato.nombre}
+                  {plato.descripcion && <div className="small text-muted">{plato.descripcion}</div>}
+                </td>
+                <td>{plato.categoria}</td>
+                <td className="text-end">{soles(plato.precio)}</td>
+                <td>
+                  <button
+                    type="button"
+                    className={`btn btn-sm ${plato.disponible ? 'btn-success' : 'btn-outline-secondary'}`}
+                    onClick={() => cambiarDisponible(plato)}
+                  >
+                    {plato.disponible ? 'Disponible' : 'Agotado'}
+                  </button>
+                </td>
+                <td className="text-end">
+                  <button type="button" className="btn btn-sm btn-outline-danger" onClick={() => eliminar(plato)}>
+                    Eliminar
+                  </button>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </>
   )
 }
