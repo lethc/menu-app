@@ -21,7 +21,7 @@ async function iniciar() {
     process.exit(1)
   }
 
-  app.listen(PORT, () => console.log(`✔ API escuchando en http://localhost:${PORT}`))
+  app.listen(PORT, process.env.API_BIND_HOST, () => console.log(`✔ API escuchando en http://localhost:${PORT}`))
 }
 
 iniciar()

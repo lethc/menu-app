@@ -1,4 +1,4 @@
-# Menú QR — Pedidos y pagos desde la mesa
+# Mesa al punto — Pedidos y pagos desde la mesa
 
 Proyecto académico: sistema web para un restaurante de **3 pisos y 11 empleados** que pierde dinero por:
 
@@ -57,6 +57,33 @@ npm run db:historial          # últimos 14 días  ·  npm run db:historial -- 3
 ```
 
 El historial simula que la terraza (3.er piso) es más lenta y pierde más clientes. No borra nada; si quieres empezar de cero usa `npm run db:seed`.
+
+### Asistente administrativo
+
+En **Reportes → Asistente administrativo**, pregunta cómo usar Mesa al punto o elige un período para consultar ventas, platos, pérdidas y tiempos de atención. El backend valida el tema con OpenRouter antes de enviar las métricas agregadas para las preguntas de reportes. Configura `OPENROUTER_API_KEY` en `backend/.env` y reinicia el backend. El modelo predeterminado es `openai/gpt-4.1-mini` y se puede cambiar con `OPENROUTER_MODEL`.
+
+Para ensayarlo con datos ficticios en Windows, usa la base `menu_app_asistente_demo`. Si necesitas crearla de nuevo, ejecuta `source database/setup-asistente-demo.sql` como administrador de MariaDB desde `backend`, después del `setup.sql` habitual. En PowerShell, desde `backend`, ejecuta lo siguiente:
+
+```powershell
+$env:DB_NAME = 'menu_app_asistente_demo'
+$env:PORT = '3003'
+$env:API_BIND_HOST = '127.0.0.1'
+$env:FRONTEND_URL = 'http://localhost:5174'
+# Solo para cargar una base de demostración vacía:
+# npm.cmd run db:seed
+# npm.cmd run db:historial -- 14
+npm.cmd start
+```
+
+En otra ventana de PowerShell, desde `frontend`:
+
+```powershell
+$env:API_PROXY_TARGET = 'http://127.0.0.1:3003'
+npm.cmd run build
+npm.cmd run preview -- --host localhost --port 5174 --strictPort
+```
+
+Abre [localhost:5174](http://localhost:5174) e ingresa como `admin@restaurante.test` con `demo1234`. Selecciona **14 días** y prueba «¿En qué piso se perdió más dinero?» o «¿Qué piso tardó más en entregar los pedidos?».
 
 ## Stack
 
@@ -184,6 +211,7 @@ Para ver la carta como cliente: ingresa como administración → **Mesas y QR** 
 | POST | `/api/cuentas/:id/cerrar` | caja, admin · mozo (su piso) |
 | POST | `/api/cuentas/:id/fuga` | caja, admin |
 | GET | `/api/reportes?desde=&hasta=` | admin |
+| POST | `/api/reportes/asistente` | admin |
 | GET | `/api/pedidos/cocina` | cocina, admin |
 | GET | `/api/pedidos/mozo` | mozo (solo su piso), admin |
 | PATCH | `/api/pedidos/:id/estado` | cocina: en_preparacion, listo · mozo: pendiente (aceptar), entregado, cancelado |
