@@ -38,6 +38,26 @@ Además: máximo 3 pedidos sin empezar por mesa, una sola llamada activa por mes
 
 El cliente toca **Llamar al mozo** o **Pedir la cuenta**. El mozo del piso recibe un bip, toca **Voy** (sus compañeros ven que ya va alguien y el cliente lee *"Diego va en camino"*) y luego **Atendida**. Las llamadas sin respuesta por 3 minutos o más se marcan en rojo; el administrador ve las de los 3 pisos.
 
+## Reportes (solo administración)
+
+En **Reportes** el administrador elige un rango de fechas (hoy, 7, 14 o 30 días, o fechas exactas) y ve:
+
+- **Cuánto se vende:** ventas totales (pagos confirmados), mesas atendidas, ticket promedio, ventas por día, ventas por medio de pago (Yape, Plin, efectivo, tarjeta) y los platos más pedidos.
+- **Cuánto se pierde:** dinero de las mesas que se fueron sin pagar, su porcentaje sobre lo que se debía cobrar, y el detalle de cada caso (mesa, piso, monto y quién lo registró).
+- **Qué tan rápido se atiende, por piso:** minutos de la cocina (desde que se hace el pedido hasta que está listo), minutos de entrega (de listo a la mesa), pedidos lentos (más de 30 min en llegar) y cuánto tarda un mozo en responder cuando el cliente lo llama (demorada = más de 3 min).
+- Un **resumen en palabras** arriba señala el piso con más pérdidas y el más lento. Los valores malos se marcan en rojo.
+
+Un detalle al interpretar los tiempos: en el primer pedido de una mesa nueva, el tiempo de cocina incluye la espera de la confirmación del mozo (ver *Protección contra pedidos falsos*), así que parte de esa demora es del mozo y no de la cocina.
+
+Para ver los reportes con datos sin esperar días de operación, genera un historial inventado:
+
+```bash
+cd backend
+npm run db:historial          # últimos 14 días  ·  npm run db:historial -- 30 para 30 días
+```
+
+El historial simula que la terraza (3.er piso) es más lenta y pierde más clientes. No borra nada; si quieres empezar de cero usa `npm run db:seed`.
+
 ## Stack
 
 | Parte | Tecnología |
@@ -64,7 +84,8 @@ menu-app-project/
 │       ├── controllers/       lógica de cada ruta
 │       ├── routes/            URLs de la API
 │       ├── middlewares/       login (JWT), permisos por rol y errores
-│       ├── database/seed.js   datos de prueba
+│       ├── utils/             cálculo de la cuenta (saldo y cierre)
+│       ├── database/          seed.js (datos base) e historial.js (días de operación inventados)
 │       ├── app.js             configuración de Express
 │       └── server.js          punto de entrada
 ├── frontend/
@@ -134,7 +155,7 @@ El seed crea 3 pisos, 24 mesas (8 por piso), 13 platos y 11 empleados. **Todos u
 
 Para ver la carta como cliente: ingresa como administración → **Mesas y QR** → elige una mesa → **Abrir como cliente**.
 
-**Probar un pedido completo:** abre la carta de una mesa del 2.º piso (por ejemplo la 12) y envía un pedido. En otra pestaña ingresa como `mozo3@restaurante.test` (2.º piso) y toca **Aceptar**. Luego ingresa como `cocina1@restaurante.test` y toca **Empezar** y **Listo**. Vuelve como `mozo3` y toca **Entregado**. Para pagar, abre la pestaña **Cuenta** en la carta del cliente; confirma el pago como `mozo3` (**Llegó**) o cobra el resto como `caja@restaurante.test`. La sesión del personal es una por navegador: usa una ventana de incógnito si quieres tener cocina y mozo abiertos a la vez.
+**Probar un pedido completo:** abre la carta de una mesa del 2.º piso (por ejemplo la 12) y envía un pedido. En otra pestaña ingresa como `mozo3@restaurante.test` (2.º piso) y toca **Aceptar**. Luego ingresa como `cocina1@restaurante.test` y toca **Empezar** y **Listo**. Vuelve como `mozo3` y toca **Entregado**. Para pagar, abre la pestaña **Cuenta** en la carta del cliente; confirma el pago como `mozo3` (**Llegó**) o cobra el resto como `caja@restaurante.test`. Para ver los reportes con datos, ejecuta `npm run db:historial` y entra como `admin@restaurante.test` → **Reportes**. La sesión del personal es una por navegador: usa una ventana de incógnito si quieres tener cocina y mozo abiertos a la vez.
 
 **Probar con el celular:** conéctalo al mismo WiFi y cambia `FRONTEND_URL` en `backend/.env` por la IP de tu computadora (por ejemplo `http://192.168.1.10:5173`). Reinicia el backend y escanea el QR desde la pantalla.
 
@@ -160,6 +181,7 @@ Para ver la carta como cliente: ingresa como administración → **Mesas y QR** 
 | POST | `/api/cuentas/:id/pagos` | caja, admin · mozo (su piso) |
 | POST | `/api/cuentas/:id/cerrar` | caja, admin · mozo (su piso) |
 | POST | `/api/cuentas/:id/fuga` | caja, admin |
+| GET | `/api/reportes?desde=&hasta=` | admin |
 | GET | `/api/pedidos/cocina` | cocina, admin |
 | GET | `/api/pedidos/mozo` | mozo (solo su piso), admin |
 | PATCH | `/api/pedidos/:id/estado` | cocina: en_preparacion, listo · mozo: pendiente (aceptar), entregado, cancelado |
@@ -180,5 +202,5 @@ Para ver la carta como cliente: ingresa como administración → **Mesas y QR** 
 - [x] Llamadas al mozo y protección contra pedidos falsos
 - [x] Cuenta en vivo y pagos (efectivo, tarjeta, Yape/Plin)
 - [x] Alerta de mesas con saldo pendiente y registro de "se fue sin pagar"
-- [ ] Reportes: ventas, pérdidas y tiempos de atención por piso
+- [x] Reportes: ventas, pérdidas y tiempos de atención por piso
 - [ ] (Opcional, IA) Predicción de demanda con regresión lineal y TensorFlow.js
