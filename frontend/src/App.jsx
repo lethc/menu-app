@@ -3,7 +3,7 @@
  * Define qué página se muestra según la URL:
  *   /mesa/:token → carta del cliente (pública, se abre desde el QR)
  *   /login       → ingreso del personal
- *   /admin/...   → administración (solo admin)
+ *   /admin/...   → administración (solo admin): carta, mesas y QR, reportes
  *   /mozo, /cocina, /caja → paneles de cada rol
  * Las rutas del personal están "anidadas": primero pasan por BarraPersonal
  * (barra superior) y luego por RutaProtegida (revisa el rol) antes de mostrar la página.
@@ -19,6 +19,7 @@ import Mesas from './pages/admin/Mesas'
 import PanelMozo from './pages/mozo/PanelMozo'
 import PanelCocina from './pages/cocina/PanelCocina'
 import PanelCaja from './pages/caja/PanelCaja'
+import Reportes from './pages/admin/Reportes'
 
 // Cada <Route> asocia una URL (path) con el componente que se muestra (element).
 export default function App() {
@@ -34,6 +35,7 @@ export default function App() {
         <Route element={<RutaProtegida roles={['admin']} />}>
           <Route path="/admin/platos" element={<Platos />} />
           <Route path="/admin/mesas" element={<Mesas />} />
+          <Route path="/admin/reportes" element={<Reportes />} />
         </Route>
         <Route element={<RutaProtegida roles={['mozo', 'admin']} />}>
           <Route path="/mozo" element={<PanelMozo />} />

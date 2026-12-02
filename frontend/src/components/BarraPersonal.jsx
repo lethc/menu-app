@@ -46,6 +46,9 @@ export default function BarraPersonal() {
               <Link className="nav-link text-light" to="/caja">
                 Caja
               </Link>
+              <Link className="nav-link text-light" to="/admin/reportes">
+                Reportes
+              </Link>
             </div>
           )}
 
