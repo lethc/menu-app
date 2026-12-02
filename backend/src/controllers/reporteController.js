@@ -54,21 +54,23 @@ function promedio(numeros) {
 // Suma una lista de números con 2 decimales.
 const sumar = (numeros) => redondear(numeros.reduce((suma, n) => suma + Number(n), 0))
 
-// GET /api/reportes?desde=2026-12-01&hasta=2026-12-07   (sin parámetros: solo hoy)
-async function resumen(req, res) {
-  const hoy = hoyEnLima()
-  const desde = req.query.desde || hoy
-  const hasta = req.query.hasta || desde
+function fechaValida(fecha) {
+  if (typeof fecha !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(fecha)) return false
+  const inicio = inicioDelDia(fecha)
+  return !isNaN(inicio) && diaEnLima(inicio) === fecha
+}
 
-  // Validación del rango: formato de fecha, orden y tamaño máximo.
-  const formato = /^\d{4}-\d{2}-\d{2}$/
-  if (!formato.test(desde) || !formato.test(hasta) || isNaN(inicioDelDia(desde)) || isNaN(inicioDelDia(hasta))) {
-    return res.status(400).json({ mensaje: 'Las fechas deben tener el formato AAAA-MM-DD' })
+function leerRango(desde = hoyEnLima(), hasta = desde) {
+  if (!fechaValida(desde) || !fechaValida(hasta)) {
+    return { error: 'Ingresa fechas válidas con el formato AAAA-MM-DD' }
   }
-  if (desde > hasta) return res.status(400).json({ mensaje: 'La fecha de inicio no puede ser posterior a la final' })
+  if (desde > hasta) return { error: 'La fecha de inicio no puede ser posterior a la final' }
   const dias = Math.round((inicioDelDia(hasta) - inicioDelDia(desde)) / 86400000) + 1
-  if (dias > MAX_DIAS) return res.status(400).json({ mensaje: `El rango máximo es de ${MAX_DIAS} días` })
+  if (dias > MAX_DIAS) return { error: `El rango máximo es de ${MAX_DIAS} días` }
+  return { desde, hasta, dias }
+}
 
+async function calcularReporte({ desde, hasta, dias }) {
   const entre = { [Op.between]: [inicioDelDia(desde), finDelDia(hasta)] }
 
   // Cada consulta es independiente, así que se lanzan juntas con Promise.all.
@@ -186,7 +188,7 @@ async function resumen(req, res) {
     .sort((a, b) => b.cantidad - a.cantidad)
     .slice(0, 8)
 
-  res.json({
+  return {
     desde,
     hasta,
     total,
@@ -204,7 +206,14 @@ async function resumen(req, res) {
       registradoPor: c.cerradaPor?.nombre || null,
     })),
     limites: { llamadaMin: LIMITE_LLAMADA_MIN, pedidoMin: LIMITE_PEDIDO_MIN },
-  })
+  }
 }
 
-module.exports = { resumen }
+// GET /api/reportes?desde=2026-12-01&hasta=2026-12-07   (sin parámetros: solo hoy)
+async function resumen(req, res) {
+  const rango = leerRango(req.query.desde || undefined, req.query.hasta || undefined)
+  if (rango.error) return res.status(400).json({ mensaje: rango.error })
+  res.json(await calcularReporte(rango))
+}
+
+module.exports = { resumen, leerRango, calcularReporte, inicioDelDia, finDelDia }

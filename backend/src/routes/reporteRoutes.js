@@ -4,11 +4,13 @@
  */
 const { Router } = require('express')
 const reportes = require('../controllers/reporteController')
+const { consultar } = require('../controllers/asistenteController')
 const { verificarToken, permitirRoles } = require('../middlewares/auth')
 
 const router = Router()
 router.use(verificarToken, permitirRoles('admin'))
 
 router.get('/', reportes.resumen)
+router.post('/asistente', consultar)
 
 module.exports = router
