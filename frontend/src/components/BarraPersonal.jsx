@@ -4,10 +4,18 @@
  * muestra el rol, el piso (si es mozo), el nombre y el botón "Salir".
  * Debajo dibuja la página actual con <Outlet /> (patrón "layout" de React Router).
  */
-import { Link, Navigate, Outlet, useNavigate } from 'react-router-dom'
+import { Navigate, NavLink, Outlet, useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 
 const NOMBRE_ROL = { admin: 'Administración', mozo: 'Mozo', cocina: 'Cocina', caja: 'Caja' }
+const SECCIONES_ADMIN = [
+  { ruta: '/admin/platos', nombre: 'Carta' },
+  { ruta: '/admin/mesas', nombre: 'Mesas y QR' },
+  { ruta: '/cocina', nombre: 'Cocina' },
+  { ruta: '/mozo', nombre: 'Mozos' },
+  { ruta: '/caja', nombre: 'Caja' },
+  { ruta: '/admin/reportes', nombre: 'Reportes' },
+]
 
 export default function BarraPersonal() {
   const { empleado, logout } = useAuth()
@@ -30,25 +38,12 @@ export default function BarraPersonal() {
           </span>
 
           {empleado.rol === 'admin' && (
-            <div className="d-flex gap-3 me-auto ms-3">
-              <Link className="nav-link text-light" to="/admin/platos">
-                Carta
-              </Link>
-              <Link className="nav-link text-light" to="/admin/mesas">
-                Mesas y QR
-              </Link>
-              <Link className="nav-link text-light" to="/cocina">
-                Cocina
-              </Link>
-              <Link className="nav-link text-light" to="/mozo">
-                Mozos
-              </Link>
-              <Link className="nav-link text-light" to="/caja">
-                Caja
-              </Link>
-              <Link className="nav-link text-light" to="/admin/reportes">
-                Reportes
-              </Link>
+            <div className="nav nav-pills gap-1 me-auto ms-3">
+              {SECCIONES_ADMIN.map(({ ruta, nombre }) => (
+                <NavLink key={ruta} className="nav-link text-light px-2 py-1" to={ruta}>
+                  {nombre}
+                </NavLink>
+              ))}
             </div>
           )}
 
