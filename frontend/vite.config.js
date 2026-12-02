@@ -13,7 +13,7 @@ export default defineConfig({
     host: true, // permite abrir la app desde un celular en la misma red WiFi
     // Las llamadas a /api se envían al backend: así no hay problemas de CORS en desarrollo.
     proxy: {
-      '/api': 'http://localhost:3001',
+      '/api': process.env.API_PROXY_TARGET || 'http://localhost:3001',
     },
   },
 })
