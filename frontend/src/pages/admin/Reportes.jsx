@@ -9,6 +9,7 @@
  */
 import { useEffect, useState } from 'react'
 import api, { mensajeDeError, soles } from '../../api'
+import AsistenteAdministrativo from '../../components/reportes/AsistenteAdministrativo'
 import BarrasVentas from '../../components/reportes/BarrasVentas'
 import TablaPisos from '../../components/reportes/TablaPisos'
 
@@ -121,6 +122,10 @@ export default function Reportes() {
       {rangoInvalido && <div className="alert alert-warning py-2">La fecha inicial no puede ser posterior a la final.</div>}
       {error && <div className="alert alert-warning py-2">{error}</div>}
       {!reporte && !error && <p className="text-muted">Cargando reportes…</p>}
+
+      {reporte?.desde === desde && reporte?.hasta === hasta && (
+        <AsistenteAdministrativo key={`${desde}:${hasta}`} desde={desde} hasta={hasta} />
+      )}
 
       {reporte && (
         <>
