@@ -1,20 +1,15 @@
-/**
- * COMPONENTE: BarraPersonal
- * Barra superior común a todas las pantallas del personal:
- * muestra el rol, el piso (si es mozo), el nombre y el botón "Salir".
- * Debajo dibuja la página actual con <Outlet /> (patrón "layout" de React Router).
- */
 import { Navigate, NavLink, Outlet, useNavigate } from 'react-router-dom'
+import Marca from './Marca'
 import { useAuth } from '../context/AuthContext'
 
 const NOMBRE_ROL = { admin: 'Administración', mozo: 'Mozo', cocina: 'Cocina', caja: 'Caja' }
 const SECCIONES_ADMIN = [
-  { ruta: '/admin/platos', nombre: 'Carta' },
-  { ruta: '/admin/mesas', nombre: 'Mesas y QR' },
-  { ruta: '/cocina', nombre: 'Cocina' },
-  { ruta: '/mozo', nombre: 'Mozos' },
-  { ruta: '/caja', nombre: 'Caja' },
-  { ruta: '/admin/reportes', nombre: 'Reportes' },
+  { ruta: '/admin/platos', nombre: 'Carta', icono: 'M12 6Q8 3 2 5v14q6-2 10 1 4-3 10-1V5q-6-2-10 1v14' },
+  { ruta: '/admin/mesas', nombre: 'Mesas y QR', icono: 'M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h3v4h4v3h-7z M21 14v1' },
+  { ruta: '/cocina', nombre: 'Cocina', icono: 'M6 14a5 5 0 0 1-1-10q2-1 4 0a4 4 0 0 1 7 0 5 5 0 1 1 2 10v7H6z M6 17h12' },
+  { ruta: '/mozo', nombre: 'Mozos', icono: 'M3 17h18 M5 15a7 7 0 0 1 14 0z M12 6V4 M4 21h8l6-4' },
+  { ruta: '/caja', nombre: 'Caja', icono: 'M3 14h18v7H3z M6 14V8h11l2 6 M7 3h9v5H7z M14 17h4' },
+  { ruta: '/admin/reportes', nombre: 'Reportes', icono: 'M3 3v18h18 M7 17v-5 M12 17V7 M17 17V4' },
 ]
 
 export default function BarraPersonal() {
@@ -29,35 +24,30 @@ export default function BarraPersonal() {
   }
 
   return (
-    <>
-      <nav className="navbar navbar-dark bg-dark mb-4">
-        <div className="container">
-          <span className="navbar-brand">
-            {NOMBRE_ROL[empleado.rol]}
-            {empleado.Piso && <small className="text-secondary ms-2">· {empleado.Piso.nombre}</small>}
-          </span>
-
-          {empleado.rol === 'admin' && (
-            <div className="nav nav-pills gap-1 me-auto ms-3">
-              {SECCIONES_ADMIN.map(({ ruta, nombre }) => (
-                <NavLink key={ruta} className="nav-link text-light px-2 py-1" to={ruta}>
-                  {nombre}
-                </NavLink>
-              ))}
-            </div>
-          )}
-
-          <div className="d-flex align-items-center gap-3">
-            <span className="text-light small">{empleado.nombre}</span>
-            <button type="button" className="btn btn-outline-light btn-sm" onClick={salir}>
-              Salir
-            </button>
-          </div>
+    <div className={empleado.rol === 'admin' ? 'personal con-menu' : 'personal'}>
+      <header className="cabecera-personal">
+        <Marca />
+        <div className="sesion-personal">
+          <span className="rol-personal">{NOMBRE_ROL[empleado.rol]}{empleado.Piso && ` · ${empleado.Piso.nombre}`}</span>
+          <span className="nombre-personal">{empleado.nombre}</span>
+          <button type="button" className="btn btn-outline-secondary btn-sm" onClick={salir}>Salir</button>
         </div>
-      </nav>
-      <main className="container pb-5">
-        <Outlet />
-      </main>
-    </>
+      </header>
+
+      {empleado.rol === 'admin' && (
+        <nav className="menu-personal" aria-label="Secciones de administración">
+          {SECCIONES_ADMIN.map(({ ruta, nombre, icono }) => (
+            <NavLink key={ruta} className="enlace-personal" to={ruta}>
+              <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
+                <path d={icono} />
+              </svg>
+              {nombre}
+            </NavLink>
+          ))}
+        </nav>
+      )}
+
+      <main className="contenido-personal"><Outlet /></main>
+    </div>
   )
 }

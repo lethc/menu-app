@@ -31,15 +31,15 @@ export default function Mesas() {
       <div className="row">
         <div className="col-lg-8">
           {pisos.map((piso) => (
-            <section key={piso.id} className="mb-4">
+            <section key={piso.id} className="piso-mesas mb-3">
               <h2 className="h5">{piso.nombre}</h2>
               <div className="d-flex flex-wrap gap-2">
                 {piso.Mesas.map((mesa) => (
                   <button
                     key={mesa.id}
                     type="button"
-                    className="btn btn-outline-dark"
-                    style={{ width: 96 }}
+                    className="boton-mesa"
+                    aria-pressed={qr?.mesa.id === mesa.id}
                     onClick={() => verQr(mesa)}
                   >
                     Mesa {mesa.numero}

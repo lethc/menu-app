@@ -5,6 +5,7 @@
  *   - Yup define las reglas de validación (esquema) y los mensajes de error.
  * Al ingresar, cada empleado va directo a la pantalla de su rol.
  */
+import Marca from '../components/Marca'
 import { useState } from 'react'
 import { Navigate, useNavigate } from 'react-router-dom'
 import { Formik, Form, Field, ErrorMessage } from 'formik'
@@ -37,8 +38,9 @@ export default function Login() {
   }
 
   return (
-    <div className="container" style={{ maxWidth: 420 }}>
-      <div className="card shadow-sm mt-5">
+    <div className="ingreso-personal">
+      <Marca />
+      <div className="card shadow-sm mt-4">
         <div className="card-body p-4">
           <h1 className="h4 mb-1">Ingreso del personal</h1>
           <p className="text-muted mb-4">Mozos, cocina, caja y administración</p>

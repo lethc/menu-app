@@ -12,6 +12,7 @@
 import { useEffect, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import api, { mensajeDeError, soles } from '../../api'
+import Marca from '../../components/Marca'
 import Carrito from '../../components/cliente/Carrito'
 import ControlCantidad from '../../components/cliente/ControlCantidad'
 import LlamarMozo from '../../components/cliente/LlamarMozo'
@@ -108,7 +109,8 @@ export default function Carta() {
   }
 
   return (
-    <div className="container py-4" style={{ maxWidth: 640, paddingBottom: 96 }}>
+    <div className="container carta-cliente">
+      <Marca />
       <header className="mb-3">
         <h1 className="h3 mb-0">Mesa {datos.mesa.numero}</h1>
         <small className="text-muted">{datos.mesa.Piso.nombre}</small>
