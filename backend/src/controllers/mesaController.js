@@ -14,7 +14,10 @@ const { sequelize, Mesa, Piso, Cuenta } = require('../models')
 // Genera 24 caracteres aleatorios, imposibles de adivinar.
 const nuevoToken = () => crypto.randomBytes(12).toString('hex')
 // URL que se guarda dentro del QR: abre la carta de esa mesa en el celular del cliente.
-const urlDeMesa = (mesa) => `${process.env.FRONTEND_URL}/mesa/${mesa.token}`
+function urlDeMesa(mesa) {
+  const base = process.env.PUBLIC_MENU_URL || process.env.FRONTEND_URL
+  return `${base.replace(/\/+$/, '')}/mesa/${mesa.token}`
+}
 
 // GET /api/pisos  → los pisos con sus mesas
 async function listarPisos(req, res) {
