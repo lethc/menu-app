@@ -38,6 +38,26 @@ Además: máximo 3 pedidos sin empezar por mesa, una sola llamada activa por mes
 
 El cliente toca **Llamar al mozo** o **Pedir la cuenta**. El mozo del piso recibe un bip, toca **Voy** (sus compañeros ven que ya va alguien y el cliente lee *"Diego va en camino"*) y luego **Atendida**. Las llamadas sin respuesta por 3 minutos o más se marcan en rojo; el administrador ve las de los 3 pisos.
 
+## Inventario: stock de insumos y recetas
+
+En **Inventario** el administrador registra los **insumos** (pescado, limón, gaseosas…) con su stock y su mínimo, y la **receta** de cada plato: cuánto de cada insumo usa una porción.
+
+- Un pedido **aceptado** que la cocina aún no empieza **reserva** sus insumos. Cuando la cocina toca **Empezar**, se **descuentan** del stock. Como un pedido empezado ya no se puede cancelar, nunca hay que devolver stock.
+- Un pedido *por confirmar* no reserva nada, para que un pedido falso no agote la carta. Cuando el mozo lo acepta se vuelve a comprobar si alcanza.
+- Si ya no alcanza para un plato, **sale solo de la carta** del cliente y vuelve al reponer los insumos. El cliente no puede pedir más porciones de las que quedan, ni siquiera si dos mesas piden a la vez.
+- Los insumos que llegan a su mínimo se avisan en **Inventario** y en la pantalla de **Cocina**.
+- El stock se actualiza con **Ingreso** (llegó mercadería, se suma) o **Conteo** (lo que hay de verdad, reemplaza). Si al cocinar el sistema creía que no alcanzaba, no detiene a la cocina: deja el insumo en 0 y avisa que hay que contar.
+- Un plato sin receta no se controla; el botón **Disponible / Agotado** de la carta sigue funcionando.
+
+Todavía no se guarda un historial de ingresos y conteos (quién cambió el stock y cuándo).
+
+Si ya tenías la base de datos creada, carga las tablas y los datos de ejemplo del inventario **sin borrar nada** (la API los necesita):
+
+```bash
+cd backend
+npm run db:inventario
+```
+
 ## Reportes (solo administración)
 
 En **Reportes** el administrador elige un rango de fechas (hoy, 7, 14 o 30 días, o fechas exactas) y ve:
@@ -111,8 +131,8 @@ menu-app-project/
 │       ├── controllers/       lógica de cada ruta
 │       ├── routes/            URLs de la API
 │       ├── middlewares/       login (JWT), permisos por rol y errores
-│       ├── utils/             cálculo de la cuenta (saldo y cierre)
-│       ├── database/          seed.js (datos base) e historial.js (días de operación inventados)
+│       ├── utils/             cálculo de la cuenta y reglas del inventario
+│       ├── database/          seed.js (datos base), inventario.js e historial.js (datos de ejemplo)
 │       ├── app.js             configuración de Express
 │       └── server.js          punto de entrada
 ├── frontend/
@@ -128,7 +148,7 @@ menu-app-project/
 ## Modelo de datos
 
 ```
-Piso 1──* Mesa 1──* Cuenta 1──* Pedido 1──* DetallePedido *──1 Plato
+Piso 1──* Mesa 1──* Cuenta 1──* Pedido 1──* DetallePedido *──1 Plato 1──* Ingrediente *──1 Insumo
  │                     └──* Pago
  └──* Empleado (mozos)          Mesa 1──* Llamada
 ```
@@ -169,7 +189,7 @@ cd frontend && npm install && npm run dev
 
 ## Datos de prueba
 
-El seed crea 3 pisos, 24 mesas (8 por piso), 13 platos y 11 empleados. **Todos usan la contraseña `demo1234`.**
+El seed crea 3 pisos, 24 mesas (8 por piso), 13 platos con sus recetas, 18 insumos y 11 empleados. **Todos usan la contraseña `demo1234`.**
 
 | Rol | Correo | Piso |
 |---|---|---|
@@ -211,6 +231,10 @@ Para ver la carta como cliente: ingresa como administración → **Mesas y QR** 
 | POST | `/api/cuentas/:id/cerrar` | caja, admin · mozo (su piso) |
 | POST | `/api/cuentas/:id/fuga` | caja, admin |
 | GET | `/api/reportes?desde=&hasta=` | admin |
+| GET | `/api/inventario` | admin, cocina |
+| POST / PUT / DELETE | `/api/inventario`, `/api/inventario/:id` | admin |
+| POST | `/api/inventario/:id/stock` | admin |
+| GET / PUT | `/api/inventario/recetas/:platoId` | admin |
 | POST | `/api/reportes/asistente` | admin |
 | GET | `/api/pedidos/cocina` | cocina, admin |
 | GET | `/api/pedidos/mozo` | mozo (solo su piso), admin |
@@ -233,4 +257,5 @@ Para ver la carta como cliente: ingresa como administración → **Mesas y QR** 
 - [x] Cuenta en vivo y pagos (efectivo, tarjeta, Yape/Plin)
 - [x] Alerta de mesas con saldo pendiente y registro de "se fue sin pagar"
 - [x] Reportes: ventas, pérdidas y tiempos de atención por piso
+- [x] Inventario: stock de insumos, recetas por plato y avisos
 - [ ] (Opcional, IA) Predicción de demanda con regresión lineal y TensorFlow.js
