@@ -5,6 +5,7 @@ import { useAuth } from '../context/AuthContext'
 const NOMBRE_ROL = { admin: 'Administración', mozo: 'Mozo', cocina: 'Cocina', caja: 'Caja' }
 const SECCIONES_ADMIN = [
   { ruta: '/admin/platos', nombre: 'Carta', icono: 'M12 6Q8 3 2 5v14q6-2 10 1 4-3 10-1V5q-6-2-10 1v14' },
+  { ruta: '/admin/inventario', nombre: 'Inventario', icono: 'M3 7l9-4 9 4v10l-9 4-9-4z M3 7l9 4 9-4 M12 11v10' },
   { ruta: '/admin/mesas', nombre: 'Mesas y QR', icono: 'M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h3v4h4v3h-7z M21 14v1' },
   { ruta: '/cocina', nombre: 'Cocina', icono: 'M6 14a5 5 0 0 1-1-10q2-1 4 0a4 4 0 0 1 7 0 5 5 0 1 1 2 10v7H6z M6 17h12' },
   { ruta: '/mozo', nombre: 'Mozos', icono: 'M3 17h18 M5 15a7 7 0 0 1 14 0z M12 6V4 M4 21h8l6-4' },

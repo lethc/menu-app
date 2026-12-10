@@ -39,6 +39,8 @@ export default function PanelMozo() {
   const [mesas, setMesas] = useState([])
   const [cuentas, setCuentas] = useState([])
   const [error, setError] = useState('')
+  // Mensaje de la última acción (por ejemplo "ya no alcanza el lomo"). La recarga automática no lo borra.
+  const [aviso, setAviso] = useState('')
   // Claves de lo urgente que ya vimos (por ejemplo "p5" = pedido 5, "l2" = llamada 2).
   const urgentesVistos = useRef(null)
 
@@ -77,10 +79,11 @@ export default function PanelMozo() {
 
   // Ejecuta una acción en el backend, muestra el error si lo hay y recarga el panel.
   async function ejecutar(peticion) {
+    setAviso('')
     try {
       await peticion()
     } catch (e) {
-      setError(mensajeDeError(e))
+      setAviso(mensajeDeError(e))
     }
     cargar()
   }
@@ -107,6 +110,12 @@ export default function PanelMozo() {
     <>
       <h1 className="h3 mb-3">{empleado.Piso ? `Mis mesas · ${empleado.Piso.nombre}` : 'Los 3 pisos'}</h1>
       {error && <div className="alert alert-warning py-2">{error}</div>}
+      {aviso && (
+        <div className="alert alert-warning alert-dismissible py-2">
+          {aviso}
+          <button type="button" className="btn-close py-2" aria-label="Cerrar" onClick={() => setAviso('')} />
+        </div>
+      )}
 
       {/* 1. Por confirmar: solo se muestra si hay alguno */}
       {porConfirmar.length > 0 && (

@@ -5,6 +5,7 @@
  *   - "Empezar": el cliente ve su pedido "En preparación".
  *   - "Listo":   el mozo del piso recibe el aviso para llevarlo a la mesa.
  * Suena un bip cada vez que llega un pedido nuevo.
+ * Arriba avisa qué insumos se están acabando (al tocar "Empezar" se descuentan del stock).
  */
 import { useRef, useState } from 'react'
 import api, { mensajeDeError } from '../../api'
@@ -15,6 +16,9 @@ import { sonarAviso } from '../../sonido'
 export default function PanelCocina() {
   const [pedidos, setPedidos] = useState([])
   const [error, setError] = useState('')
+  // Mensaje de la última acción. Va aparte de "error" para que la recarga automática no lo borre.
+  const [aviso, setAviso] = useState('')
+  const [porComprar, setPorComprar] = useState([])
   // Ids de pedidos que ya vimos. Una "ref" guarda un valor entre renders sin redibujar la pantalla.
   const vistos = useRef(null)
 
@@ -34,11 +38,23 @@ export default function PanelCocina() {
 
   useIntervalo(cargar, 3000) // consulta pedidos nuevos cada 3 segundos
 
-  async function cambiarEstado(pedido, estado) {
+  // El stock cambia poco: basta revisarlo cada 15 segundos. Si falla, los pedidos siguen funcionando.
+  useIntervalo(async () => {
     try {
-      await api.patch(`/pedidos/${pedido.id}/estado`, { estado })
+      const { data } = await api.get('/inventario')
+      setPorComprar(data.filter((i) => i.bajo))
+    } catch {
+      setPorComprar([])
+    }
+  }, 15000)
+
+  async function cambiarEstado(pedido, estado) {
+    setAviso('')
+    try {
+      const { data } = await api.patch(`/pedidos/${pedido.id}/estado`, { estado })
+      if (data.aviso) setAviso(data.aviso)
     } catch (e) {
-      setError(mensajeDeError(e))
+      setAviso(mensajeDeError(e))
     }
     cargar() // actualiza la lista sin esperar al siguiente intervalo
   }
@@ -50,6 +66,17 @@ export default function PanelCocina() {
         <span className="text-muted">{pedidos.length} por preparar</span>
       </div>
       {error && <div className="alert alert-warning py-2">{error}</div>}
+      {aviso && (
+        <div className="alert alert-warning alert-dismissible py-2">
+          {aviso}
+          <button type="button" className="btn-close py-2" aria-label="Cerrar" onClick={() => setAviso('')} />
+        </div>
+      )}
+      {porComprar.length > 0 && (
+        <div className="alert alert-danger py-2">
+          <strong>Queda poco:</strong> {porComprar.map((i) => `${i.nombre} (${i.libre} ${i.unidad})`).join(' · ')}
+        </div>
+      )}
 
       {pedidos.length === 0 ? (
         <p className="text-muted text-center py-5 fs-5">No hay pedidos pendientes. 👌</p>

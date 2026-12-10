@@ -3,7 +3,7 @@
  * Ejemplo completo de CRUD en React:
  *   - Leer:       cargar() trae los platos al abrir la página (useEffect).
  *   - Crear:      formulario con Formik + Yup.
- *   - Actualizar: botón Disponible / Agotado.
+ *   - Actualizar: botón Disponible / Agotado (además, sin insumos el plato sale solo de la carta).
  *   - Eliminar:   botón Eliminar, con confirmación.
  * Después de cada cambio se vuelve a llamar a cargar() para mostrar la lista actualizada.
  */
@@ -133,6 +133,9 @@ export default function Platos() {
                   >
                     {plato.disponible ? 'Disponible' : 'Agotado'}
                   </button>
+                  {/* Lo que dice el inventario (solo platos con receta; ver la página Inventario) */}
+                  {plato.porciones === 0 && <div className="badge text-bg-warning d-block mt-1">Sin insumos</div>}
+                  {plato.porciones > 0 && <div className="small text-muted mt-1">Alcanza para {plato.porciones}</div>}
                 </td>
                 <td className="text-end">
                   <button type="button" className="btn btn-sm btn-outline-danger" onClick={() => eliminar(plato)}>
