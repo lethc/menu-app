@@ -2,13 +2,14 @@
  * DATOS DE PRUEBA (SEED)
  * Uso: npm run db:seed   (¡solo en desarrollo!)
  * 1. Borra todas las tablas y las vuelve a crear a partir de los modelos.
- * 2. Carga datos de ejemplo: 3 pisos, 24 mesas, 11 empleados y la carta.
+ * 2. Carga datos de ejemplo: 3 pisos, 24 mesas, 11 empleados, la carta y el inventario.
  * Sirve para empezar a probar el sistema sin tener que cargar todo a mano.
  */
 require('dotenv').config({ quiet: true })
 const crypto = require('crypto')
 const bcrypt = require('bcryptjs')
 const { sequelize, Piso, Mesa, Empleado, Plato } = require('../models')
+const cargarInventario = require('./inventario')
 
 // Contraseña de prueba para todos los empleados (documentada en el README).
 const PASSWORD_DEMO = 'demo1234'
@@ -78,7 +79,10 @@ async function seed() {
     { categoria: 'Postres', nombre: 'Mazamorra morada', precio: 10, disponible: false },
   ])
 
-  console.log('✔ Datos de prueba cargados: 3 pisos, 24 mesas, 11 empleados y la carta')
+  // Insumos y recetas (van después de la carta porque las recetas apuntan a los platos)
+  await cargarInventario()
+
+  console.log('✔ Datos de prueba cargados: 3 pisos, 24 mesas, 11 empleados, la carta y el inventario')
   console.log(`  Todos los empleados usan la contraseña: ${PASSWORD_DEMO}`)
 }
 

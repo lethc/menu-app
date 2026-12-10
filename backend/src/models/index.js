@@ -15,6 +15,8 @@ const Pedido = require('./Pedido')
 const DetallePedido = require('./DetallePedido')
 const Pago = require('./Pago')
 const Llamada = require('./Llamada')
+const Insumo = require('./Insumo')
+const Ingrediente = require('./Ingrediente')
 
 // ---- Relaciones ----
 
@@ -43,6 +45,13 @@ DetallePedido.belongsTo(Pedido, { foreignKey: { name: 'pedidoId', allowNull: fal
 Plato.hasMany(DetallePedido, { foreignKey: { name: 'platoId', allowNull: false } })
 DetallePedido.belongsTo(Plato, { foreignKey: { name: 'platoId', allowNull: false } })
 
+// La receta de un plato son varios ingredientes, y cada ingrediente apunta a un insumo del almacén.
+// Si se borra un plato, su receta se borra con él; un insumo usado en una receta no se puede borrar.
+Plato.hasMany(Ingrediente, { as: 'ingredientes', foreignKey: { name: 'platoId', allowNull: false }, onDelete: 'CASCADE' })
+Ingrediente.belongsTo(Plato, { foreignKey: { name: 'platoId', allowNull: false }, onDelete: 'CASCADE' })
+Insumo.hasMany(Ingrediente, { foreignKey: { name: 'insumoId', allowNull: false }, onDelete: 'RESTRICT' })
+Ingrediente.belongsTo(Insumo, { foreignKey: { name: 'insumoId', allowNull: false }, onDelete: 'RESTRICT' })
+
 // Quién confirmó el pago, quién cerró la cuenta (o registró la fuga) y quién atendió la llamada.
 // Guardar "quién" permite revisar después cualquier pago o pérdida (auditoría).
 Cuenta.belongsTo(Empleado, { as: 'cerradaPor', foreignKey: 'cerradaPorId' })
@@ -62,4 +71,6 @@ module.exports = {
   DetallePedido,
   Pago,
   Llamada,
+  Insumo,
+  Ingrediente,
 }

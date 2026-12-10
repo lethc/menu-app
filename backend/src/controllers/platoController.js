@@ -5,6 +5,7 @@
  * Las validaciones (precio > 0, nombre obligatorio) están definidas en el modelo Plato.
  */
 const { Plato } = require('../models')
+const { porcionesPorPlato } = require('../utils/inventario')
 
 // GET /api/platos  → toda la carta, incluidos los agotados
 async function listar(req, res) {
@@ -14,7 +15,9 @@ async function listar(req, res) {
       ['nombre', 'ASC'],
     ],
   })
-  res.json(platos)
+  // "porciones" = para cuántas porciones alcanzan los insumos (null si el plato no tiene receta).
+  const porciones = await porcionesPorPlato()
+  res.json(platos.map((plato) => ({ ...plato.toJSON(), porciones: porciones.get(plato.id) ?? null })))
 }
 
 // POST /api/platos

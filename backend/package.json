@@ -10,7 +10,8 @@
     "menu:publico": "node src/menuPublico.js",
     "db:seed": "node src/database/seed.js",
     "db:sync": "node src/database/sync.js",
-    "db:historial": "node src/database/historial.js"
+    "db:historial": "node src/database/historial.js",
+    "db:inventario": "node src/database/inventario.js"
   },
   "dependencies": {
     "bcryptjs": "^3.0.3",

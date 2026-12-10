@@ -8,6 +8,7 @@ const { Op } = require('sequelize')
 const { sequelize, Mesa, Piso, Plato, Cuenta, Pedido, DetallePedido, Llamada, Empleado, Pago } = require('../models')
 const restaurante = require('../config/restaurante')
 const { calcularCuenta, redondear } = require('../utils/cuentas')
+const { transaccionStock, porcionesPorPlato, buscarFaltantes } = require('../utils/inventario')
 
 // Límites para evitar abusos (por ejemplo, alguien que envía pedidos sin parar).
 const MAX_PLATOS_DISTINTOS = 20
@@ -22,6 +23,24 @@ function buscarMesa(token) {
     attributes: ['id', 'numero'],
     include: { model: Piso, attributes: ['numero', 'nombre'] },
   })
+}
+
+// Mensaje para el cliente cuando su pedido no se puede preparar (sin nombrar insumos).
+async function mensajeSinStock(items, platos, faltantes, t) {
+  const porciones = await porcionesPorPlato(t)
+  const nombre = (platoId) => platos.find((p) => p.id === platoId).nombre
+
+  for (const { platoId, cantidad } of items) {
+    const quedan = porciones.get(platoId)
+    if (quedan === undefined || cantidad <= quedan) continue
+    // Con 0 porciones la carta ya no muestra el plato: el carrito lo quita solo al recargarla.
+    if (quedan === 0) return `Se agotó ${nombre(platoId)}. Lo quitamos de tu pedido: revísalo y vuelve a enviarlo.`
+    return `Solo ${quedan === 1 ? 'queda 1 porción' : `quedan ${quedan} porciones`} de ${nombre(platoId)}.`
+  }
+  // Cada plato alcanza por separado, pero comparten un insumo que no da para todos juntos.
+  const afectados = items.filter((i) => faltantes.some((f) => f.platoIds.includes(i.platoId)))
+  const nombres = [...new Set(afectados.map((i) => nombre(i.platoId)))]
+  return `No alcanza para preparar ${nombres.join(' y ')} en esas cantidades. Reduce alguna.`
 }
 
 // GET /api/publico/mesas/:token
@@ -40,7 +59,9 @@ async function verCarta(req, res) {
     ],
   })
 
-  res.json({ mesa, platos })
+  // Tampoco aparecen los platos para los que ya no alcanzan los insumos (0 porciones).
+  const porciones = await porcionesPorPlato()
+  res.json({ mesa, platos: platos.filter((plato) => porciones.get(plato.id) !== 0) })
 }
 
 // POST /api/publico/mesas/:token/pedidos
@@ -85,10 +106,15 @@ async function crearPedido(req, res) {
   // 3. Guardar todo dentro de una TRANSACCIÓN: o se guarda el pedido completo, o no se guarda nada.
   // Todas las consultas dentro reciben { transaction: t }. Si algo falla, Sequelize
   // deshace todo (ROLLBACK); si todo sale bien, lo confirma (COMMIT).
-  const pedido = await sequelize.transaction(async (t) => {
+  const resultado = await transaccionStock(async (t) => {
     // Bloquea la fila de la mesa hasta terminar. Si dos personas de la misma mesa piden a la vez,
     // la segunda espera a la primera y así no se abren dos cuentas para la misma mesa.
     await Mesa.findByPk(mesa.id, { lock: t.LOCK.UPDATE, transaction: t })
+
+    // ¿Alcanzan los insumos para todo el pedido? Los insumos quedan bloqueados hasta guardar,
+    // así dos mesas no pueden quedarse a la vez con la última porción.
+    const faltantes = await buscarFaltantes(items, t)
+    if (faltantes.length > 0) return { status: 409, error: await mensajeSinStock(items, platos, faltantes, t) }
 
     // La primera vez que la mesa pide se abre su cuenta; los siguientes pedidos se suman a la misma.
     let cuenta = await Cuenta.findOne({ where: { mesaId: mesa.id, estado: 'abierta' }, transaction: t })
@@ -101,8 +127,10 @@ async function crearPedido(req, res) {
       transaction: t,
     })
     // Si la mesa ya tiene varios pedidos que la cocina ni siquiera ha empezado, no se acepta otro.
-    // Se devuelve null y fuera de la transacción se responde con el error 429 (demasiadas peticiones).
-    if (pendientes >= MAX_PEDIDOS_PENDIENTES) return null
+    // Se devuelve el error y fuera de la transacción se responde con el 429 (demasiadas peticiones).
+    if (pendientes >= MAX_PEDIDOS_PENDIENTES) {
+      return { status: 429, error: 'Espera a que la cocina reciba tus pedidos anteriores' }
+    }
 
     // Protección contra pedidos falsos: si ningún mozo verificó la mesa todavía,
     // el pedido espera su confirmación ("por_confirmar") y no llega a la cocina.
@@ -119,12 +147,11 @@ async function crearPedido(req, res) {
       })),
       { transaction: t },
     )
-    return nuevo
+    return { pedido: nuevo }
   })
 
-  if (!pedido) {
-    return res.status(429).json({ mensaje: 'Espera a que la cocina reciba tus pedidos anteriores' })
-  }
+  if (resultado.error) return res.status(resultado.status).json({ mensaje: resultado.error })
+  const { pedido } = resultado
   // 201 = Created (se creó un recurso nuevo). Se devuelve el estado para que el cliente
   // sepa si su pedido ya está en cocina o espera la confirmación del mozo.
   res.status(201).json({ id: pedido.id, estado: pedido.estado })

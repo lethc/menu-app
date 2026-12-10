@@ -4,9 +4,11 @@
  * - Mozo:   ve los pedidos de SU piso, confirma los primeros pedidos de cada mesa
  *           (contra pedidos falsos), lleva los que están listos y los marca "entregado".
  * Cada cambio de estado guarda la hora, para medir después los tiempos de atención.
+ * Inventario: al aceptar se comprueba que alcancen los insumos y al empezar se descuentan.
  */
 const { Cuenta, Mesa, Piso, Pedido, DetallePedido, Plato } = require('../models')
 const { cerrarSiCorresponde } = require('../utils/cuentas')
+const { transaccionStock, buscarFaltantes, descontarStock } = require('../utils/inventario')
 
 // Datos que se incluyen con cada pedido: sus platos y la mesa/piso de donde viene.
 // "where" permite filtrar por piso (se usa en el panel del mozo).
@@ -77,32 +79,55 @@ async function cambiarEstado(req, res) {
     return res.status(403).json({ mensaje: 'No tienes permiso para este cambio' })
   }
 
-  const pedido = await Pedido.findByPk(req.params.id, { include: { model: Cuenta, include: Mesa } })
-  if (!pedido) return res.status(404).json({ mensaje: 'Pedido no encontrado' })
+  // El cambio va en una transacción que bloquea el pedido: si dos cocineros tocan "Empezar"
+  // a la vez, el segundo espera, ve que ya cambió y el stock no se descuenta dos veces.
+  const resultado = await transaccionStock(async (t) => {
+    const pedido = await Pedido.findByPk(req.params.id, { lock: t.LOCK.UPDATE, transaction: t })
+    if (!pedido) return { status: 404, error: 'Pedido no encontrado' }
+    const cuenta = await pedido.getCuenta({ include: Mesa, transaction: t })
 
-  // Un mozo solo puede tocar los pedidos de las mesas de su piso.
-  if (req.empleado.rol === 'mozo' && pedido.Cuenta.Mesa.pisoId !== req.empleado.pisoId) {
-    return res.status(403).json({ mensaje: 'Este pedido es de otro piso' })
-  }
-  // Evita saltos de estado y clics dobles: por ejemplo, marcar "listo" un pedido que nunca se empezó,
-  // o que dos cocineros toquen el mismo botón a la vez. 409 = conflicto con el estado actual.
-  if (!regla.desde.includes(pedido.estado)) {
-    return res.status(409).json({ mensaje: 'El pedido ya cambió de estado. Actualiza la pantalla.' })
-  }
+    // Un mozo solo puede tocar los pedidos de las mesas de su piso.
+    if (req.empleado.rol === 'mozo' && cuenta.Mesa.pisoId !== req.empleado.pisoId) {
+      return { status: 403, error: 'Este pedido es de otro piso' }
+    }
+    // Evita saltos de estado y clics dobles: por ejemplo, marcar "listo" un pedido que nunca se empezó,
+    // o que dos cocineros toquen el mismo botón a la vez. 409 = conflicto con el estado actual.
+    if (!regla.desde.includes(pedido.estado)) {
+      return { status: 409, error: 'El pedido ya cambió de estado. Actualiza la pantalla.' }
+    }
 
-  const cambios = { estado }
-  // Guarda la hora del cambio en su columna. Ejemplo: estado "listo" → listoEn = ahora.
-  if (regla.hora) cambios[regla.hora] = new Date()
-  await pedido.update(cambios)
+    // Al aceptarlo, el pedido pasa a reservar insumos: se comprueba que todavía alcancen.
+    if (estado === 'pendiente') {
+      const faltantes = await buscarFaltantes(await pedido.getDetalles({ transaction: t }), t)
+      if (faltantes.length > 0) {
+        const nombres = faltantes.map((f) => f.nombre).join(', ')
+        return { status: 409, error: `Ya no alcanza: ${nombres}. Avisa a la mesa y rechaza el pedido.` }
+      }
+    }
+    // Al empezar a cocinar, los insumos salen del almacén.
+    const descuadres = estado === 'en_preparacion' ? await descontarStock(pedido.id, t) : []
 
-  // Al aceptar el primer pedido, el mozo confirmó que la mesa está ocupada de verdad:
-  // los siguientes pedidos de esta cuenta irán directo a la cocina.
-  if (estado === 'pendiente') await pedido.Cuenta.update({ verificada: true })
+    const cambios = { estado }
+    // Guarda la hora del cambio en su columna. Ejemplo: estado "listo" → listoEn = ahora.
+    if (regla.hora) cambios[regla.hora] = new Date()
+    await pedido.update(cambios, { transaction: t })
+
+    // Al aceptar el primer pedido, el mozo confirmó que la mesa está ocupada de verdad:
+    // los siguientes pedidos de esta cuenta irán directo a la cocina.
+    if (estado === 'pendiente') await cuenta.update({ verificada: true }, { transaction: t })
+
+    return { pedido, cuenta, descuadres }
+  })
+  if (resultado.error) return res.status(resultado.status).json({ mensaje: resultado.error })
+  const { pedido, cuenta, descuadres } = resultado
 
   // Si la mesa ya había pagado todo y este era el último plato por entregar, la cuenta se cierra sola.
-  if (estado === 'entregado') await cerrarSiCorresponde(pedido.Cuenta, req.empleado.id)
+  if (estado === 'entregado') await cerrarSiCorresponde(cuenta, req.empleado.id)
 
-  res.json({ id: pedido.id, estado: pedido.estado })
+  const aviso = descuadres.length
+    ? `Según el inventario no alcanzaba: ${descuadres.join(', ')}. Revisa el stock.`
+    : undefined
+  res.json({ id: pedido.id, estado: pedido.estado, aviso })
 }
 
 module.exports = { listarCocina, listarMozo, cambiarEstado }
