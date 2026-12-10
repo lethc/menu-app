@@ -12,7 +12,8 @@ const MAX_INGREDIENTES = 30
 // GET /api/inventario → todos los insumos con lo reservado, lo libre y si hay que comprar
 async function listar(req, res) {
   const insumos = await Insumo.findAll({
-    include: { model: Ingrediente, attributes: ['id'] }, // para saber en cuántos platos se usa
+    // Para saber en cuántos platos de la carta se usa (los retirados no cuentan).
+    include: { model: Ingrediente, attributes: ['id'], include: { model: Plato, attributes: ['retirado'] } },
     order: [['nombre', 'ASC']],
   })
   const reservado = await consumoReservado()
@@ -30,7 +31,7 @@ async function listar(req, res) {
         reservado: apartado,
         libre,
         bajo: libre <= i.stockMinimo,
-        platos: i.Ingredientes.length,
+        platos: i.Ingredientes.filter((ingrediente) => !ingrediente.Plato.retirado).length,
       }
     }),
   )
@@ -80,11 +81,21 @@ async function eliminar(req, res) {
   const insumo = await Insumo.findByPk(req.params.id)
   if (!insumo) return res.status(404).json({ mensaje: 'Insumo no encontrado' })
 
-  const usos = await Ingrediente.count({ where: { insumoId: insumo.id } })
+  const usos = await Ingrediente.count({
+    where: { insumoId: insumo.id },
+    include: { model: Plato, where: { retirado: false } },
+  })
   if (usos > 0) {
     return res.status(409).json({ mensaje: `${insumo.nombre} está en ${usos} receta(s). Quítalo de ellas primero.` })
   }
-  await insumo.destroy()
+  if ((await consumoReservado()).get(insumo.id)) {
+    return res.status(409).json({ mensaje: `Hay pedidos por cocinar que usan ${insumo.nombre}.` })
+  }
+  // Si solo quedaba en recetas de platos retirados, esas líneas se borran junto con él.
+  await transaccionStock(async (t) => {
+    await Ingrediente.destroy({ where: { insumoId: insumo.id }, transaction: t })
+    await insumo.destroy({ transaction: t })
+  })
   res.status(204).end()
 }
 
@@ -113,7 +124,7 @@ async function guardarReceta(req, res) {
     return res.status(400).json({ mensaje: 'Cada ingrediente necesita una cantidad mayor que 0' })
   }
 
-  const plato = await Plato.findByPk(req.params.platoId)
+  const plato = await Plato.findOne({ where: { id: req.params.platoId, retirado: false } })
   if (!plato) return res.status(404).json({ mensaje: 'Plato no encontrado' })
   if ((await Insumo.count({ where: { id: ids } })) !== ids.length) {
     return res.status(400).json({ mensaje: 'Algún insumo no existe' })

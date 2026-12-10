@@ -4,7 +4,7 @@
  *   - Leer:       cargar() trae los platos al abrir la página (useEffect).
  *   - Crear:      formulario con Formik + Yup.
  *   - Actualizar: botón Disponible / Agotado (además, sin insumos el plato sale solo de la carta).
- *   - Eliminar:   botón Eliminar, con confirmación.
+ *   - Eliminar:   botón Eliminar, con confirmación (retira el plato sin borrar su historial).
  * Después de cada cambio se vuelve a llamar a cargar() para mostrar la lista actualizada.
  */
 import { useEffect, useState } from 'react'
@@ -55,7 +55,7 @@ export default function Platos() {
   }
 
   async function eliminar(plato) {
-    if (!confirm(`¿Eliminar "${plato.nombre}" de la carta?`)) return
+    if (!confirm(`¿Eliminar "${plato.nombre}" de la carta? Los pedidos anteriores y los reportes se conservan.`)) return
     await api.delete(`/platos/${plato.id}`)
     cargar()
   }

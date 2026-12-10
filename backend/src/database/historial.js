@@ -45,7 +45,7 @@ async function generar(dias) {
   const [pisos, mesas, platos, mozos, caja] = await Promise.all([
     Piso.findAll(),
     Mesa.findAll(),
-    Plato.findAll({ where: { disponible: true } }),
+    Plato.findAll({ where: { disponible: true, retirado: false } }),
     Empleado.findAll({ where: { rol: 'mozo' } }),
     Empleado.findOne({ where: { rol: 'caja' } }),
   ])

@@ -51,12 +51,16 @@ En **Inventario** el administrador registra los **insumos** (pescado, limón, ga
 
 Todavía no se guarda un historial de ingresos y conteos (quién cambió el stock y cuándo).
 
-Si ya tenías la base de datos creada, carga las tablas y los datos de ejemplo del inventario **sin borrar nada** (la API los necesita):
+Si ya tenías la base de datos creada, actualízala **sin borrar nada** (la API lo necesita):
 
 ```bash
 cd backend
-npm run db:inventario
+npm run db:actualizar
 ```
+
+### Eliminar un plato
+
+**Eliminar** en la carta no borra el plato de la base: lo marca como *retirado*. Deja de aparecer en la carta y no se puede volver a pedir, pero las cuentas y los reportes anteriores no cambian. La base de datos además impide borrar un plato que ya se pidió. Para quitarlo solo por un rato usa el botón **Agotado** (un plato eliminado no se recupera desde la pantalla).
 
 ## Reportes (solo administración)
 

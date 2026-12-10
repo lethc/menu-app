@@ -42,8 +42,9 @@ Pago.belongsTo(Cuenta, { foreignKey: { name: 'cuentaId', allowNull: false } })
 Pedido.hasMany(DetallePedido, { as: 'detalles', foreignKey: { name: 'pedidoId', allowNull: false } })
 DetallePedido.belongsTo(Pedido, { foreignKey: { name: 'pedidoId', allowNull: false } })
 
-Plato.hasMany(DetallePedido, { foreignKey: { name: 'platoId', allowNull: false } })
-DetallePedido.belongsTo(Plato, { foreignKey: { name: 'platoId', allowNull: false } })
+// RESTRICT: la base no deja borrar un plato que ya se pidió (se perdería el historial de las cuentas).
+Plato.hasMany(DetallePedido, { foreignKey: { name: 'platoId', allowNull: false }, onDelete: 'RESTRICT' })
+DetallePedido.belongsTo(Plato, { foreignKey: { name: 'platoId', allowNull: false }, onDelete: 'RESTRICT' })
 
 // La receta de un plato son varios ingredientes, y cada ingrediente apunta a un insumo del almacén.
 // Si se borra un plato, su receta se borra con él; un insumo usado en una receta no se puede borrar.

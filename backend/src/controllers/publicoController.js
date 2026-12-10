@@ -51,7 +51,7 @@ async function verCarta(req, res) {
 
   // Solo los platos disponibles: los agotados no aparecen en la carta del cliente.
   const platos = await Plato.findAll({
-    where: { disponible: true },
+    where: { disponible: true, retirado: false },
     attributes: ['id', 'nombre', 'descripcion', 'categoria', 'precio'],
     order: [
       ['categoria', 'ASC'],
@@ -96,7 +96,7 @@ async function crearPedido(req, res) {
   // 2. Leer los precios desde la base de datos (no desde el navegador, donde se podrían cambiar).
   const ids = items.map((i) => i.platoId)
   // where: { id: [4, 9] } genera en SQL: WHERE id IN (4, 9)
-  const platos = await Plato.findAll({ where: { id: ids, disponible: true } })
+  const platos = await Plato.findAll({ where: { id: ids, disponible: true, retirado: false } })
   // new Set(ids) quita los ids repetidos. Si la base devolvió menos platos que los pedidos,
   // es porque alguno no existe o se marcó como agotado mientras el cliente elegía.
   if (platos.length !== new Set(ids).size) {
