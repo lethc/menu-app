@@ -38,6 +38,21 @@ Además: máximo 3 pedidos sin empezar por mesa, una sola llamada activa por mes
 
 El cliente toca **Llamar al mozo** o **Pedir la cuenta**. El mozo del piso recibe un bip, toca **Voy** (sus compañeros ven que ya va alguien y el cliente lee *"Diego va en camino"*) y luego **Atendida**. Las llamadas sin respuesta por 3 minutos o más se marcan en rojo; el administrador ve las de los 3 pisos.
 
+## Fotos de los platos
+
+En **Carta**, el administrador sube la foto de cada plato (**Subir foto**). El navegador la reduce a 1000 px antes de enviarla. El cliente ve la miniatura en la carta y, al tocar el plato, la foto en grande. Los archivos se guardan en `backend/uploads/` (no entran en git: inclúyelos en las copias de seguridad).
+
+## Asistente de la carta (IA)
+
+El cliente toca **✦ Asistente**, escribe lo que tiene ganas de comer y recibe hasta 3 platos con foto y precio; al tocar uno se abre su ficha para agregarlo.
+
+- Solo recomienda platos que se pueden pedir en ese momento. No hace pedidos, no llama al mozo ni cobra.
+- Si el mensaje menciona alergias o intolerancias, siempre se agrega que lo confirme con el mozo: las recetas no incluyen todos los ingredientes.
+- A OpenRouter se envían la carta (con los ingredientes) y lo que escribe el cliente. La conversación queda en la pestaña de su celular.
+- Cada mensaje cuesta saldo: hay un límite de 20 por mesa por hora y 500 al día en total (`ASISTENTE_LIMITE_DIARIO`). Los contadores se reinician con el servidor.
+
+Para activarlo, escribe tu clave en la línea `OPENROUTER_API_KEY=` de `backend/.env` (agrégala si no está) y reinicia el backend y el menú público. **Sin clave, el botón no aparece.**
+
 ## Inventario: stock de insumos y recetas
 
 En **Inventario** el administrador registra los **insumos** (pescado, limón, gaseosas…) con su stock y su mínimo, y la **receta** de cada plato: cuánto de cada insumo usa una porción.
@@ -135,7 +150,7 @@ menu-app-project/
 │       ├── controllers/       lógica de cada ruta
 │       ├── routes/            URLs de la API
 │       ├── middlewares/       login (JWT), permisos por rol y errores
-│       ├── utils/             cálculo de la cuenta y reglas del inventario
+│       ├── utils/             cuenta, inventario, carta, fotos y conexión con OpenRouter
 │       ├── database/          seed.js (datos base), inventario.js e historial.js (datos de ejemplo)
 │       ├── app.js             configuración de Express
 │       └── server.js          punto de entrada
@@ -223,6 +238,8 @@ Para ver la carta como cliente: ingresa como administración → **Mesas y QR** 
 | POST | `/api/publico/mesas/:token/pedidos` | cliente (QR) |
 | GET | `/api/publico/mesas/:token/pedidos` | cliente (QR) |
 | GET / POST | `/api/publico/mesas/:token/llamadas` | cliente (QR) |
+| POST | `/api/publico/mesas/:token/asistente` | cliente (QR) |
+| GET | `/api/publico/imagenes/:archivo` | público |
 | GET | `/api/llamadas` | mozo (solo su piso), admin |
 | PATCH | `/api/llamadas/:id` | mozo, admin |
 | GET | `/api/mesas/mi-piso` | mozo (solo su piso), admin |
@@ -246,6 +263,7 @@ Para ver la carta como cliente: ingresa como administración → **Mesas y QR** 
 | GET | `/api/platos` | personal |
 | POST / DELETE | `/api/platos`, `/api/platos/:id` | admin |
 | PUT | `/api/platos/:id` | admin, cocina |
+| PUT / DELETE | `/api/platos/:id/imagen` | admin |
 | GET | `/api/pisos` | personal |
 | POST | `/api/mesas` | admin |
 | GET | `/api/mesas/:id/qr` | admin |
@@ -262,4 +280,5 @@ Para ver la carta como cliente: ingresa como administración → **Mesas y QR** 
 - [x] Alerta de mesas con saldo pendiente y registro de "se fue sin pagar"
 - [x] Reportes: ventas, pérdidas y tiempos de atención por piso
 - [x] Inventario: stock de insumos, recetas por plato y avisos
+- [x] Fotos de los platos y asistente con IA en la carta del cliente
 - [ ] (Opcional, IA) Predicción de demanda con regresión lineal y TensorFlow.js
