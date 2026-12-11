@@ -9,6 +9,9 @@ const { sequelize, Mesa, Piso, Plato, Cuenta, Pedido, DetallePedido, Llamada, Em
 const restaurante = require('../config/restaurante')
 const { calcularCuenta, redondear } = require('../utils/cuentas')
 const { transaccionStock, porcionesPorPlato, buscarFaltantes } = require('../utils/inventario')
+const { platosEnCarta } = require('../utils/carta')
+const { conImagen } = require('../utils/imagenes')
+const { claveOpenRouter } = require('../utils/openrouter')
 
 // Límites para evitar abusos (por ejemplo, alguien que envía pedidos sin parar).
 const MAX_PLATOS_DISTINTOS = 20
@@ -49,19 +52,9 @@ async function verCarta(req, res) {
   const mesa = await buscarMesa(req.params.token)
   if (!mesa) return res.status(404).json({ mensaje: 'Este código QR no es válido' })
 
-  // Solo los platos disponibles: los agotados no aparecen en la carta del cliente.
-  const platos = await Plato.findAll({
-    where: { disponible: true, retirado: false },
-    attributes: ['id', 'nombre', 'descripcion', 'categoria', 'precio'],
-    order: [
-      ['categoria', 'ASC'],
-      ['nombre', 'ASC'],
-    ],
-  })
-
-  // Tampoco aparecen los platos para los que ya no alcanzan los insumos (0 porciones).
-  const porciones = await porcionesPorPlato()
-  res.json({ mesa, platos: platos.filter((plato) => porciones.get(plato.id) !== 0) })
+  const platos = await platosEnCarta()
+  // "asistente" le indica a la carta si debe mostrar el botón del chat (solo si hay clave configurada).
+  res.json({ mesa, platos: platos.map(conImagen), asistente: Boolean(claveOpenRouter()) })
 }
 
 // POST /api/publico/mesas/:token/pedidos
@@ -316,4 +309,4 @@ async function avisarPago(req, res) {
   res.status(201).json({ id: resultado.pago.id })
 }
 
-module.exports = { verCarta, crearPedido, verPedidos, verLlamada, llamarMozo, verCuenta, avisarPago }
+module.exports = { buscarMesa, verCarta, crearPedido, verPedidos, verLlamada, llamarMozo, verCuenta, avisarPago }

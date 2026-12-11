@@ -1,8 +1,8 @@
 const { Op, fn, col, where } = require('sequelize')
 const { Empleado, Llamada, Mesa } = require('../models')
 const { leerRango, calcularReporte, inicioDelDia, finDelDia } = require('./reporteController')
+const { claveOpenRouter, solicitarModelo } = require('../utils/openrouter')
 
-const MODELO_PREDETERMINADO = 'openai/gpt-4.1-mini'
 const MAX_PREGUNTA = 500
 const MAX_TURNOS = 2
 const MAX_RESPUESTA = 3000
@@ -76,50 +76,6 @@ function historialValido(historial) {
     historial.every((turno) => textoValido(turno?.pregunta, MAX_PREGUNTA))
 }
 
-async function solicitarModelo(clave, signal, reglas, datos, maxTokens) {
-  try {
-    const respuesta = await fetch('https://openrouter.ai/api/v1/chat/completions', {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${clave}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        model: process.env.OPENROUTER_MODEL?.trim() || MODELO_PREDETERMINADO,
-        temperature: 0,
-        max_completion_tokens: maxTokens,
-        messages: [
-          { role: 'system', content: reglas },
-          { role: 'user', content: JSON.stringify(datos) },
-        ],
-      }),
-      signal,
-    })
-
-    if (respuesta.status === 429) {
-      return { estado: 429, mensaje: 'OpenRouter está limitando las consultas. Intenta en unos segundos.' }
-    }
-    if (respuesta.status === 402) {
-      return { estado: 503, mensaje: 'OpenRouter indicó que la cuenta no tiene saldo suficiente.' }
-    }
-    if (respuesta.status === 401 || respuesta.status === 403) {
-      return { estado: 502, mensaje: 'OpenRouter rechazó la solicitud. Revisa la clave y sus permisos.' }
-    }
-    if (!respuesta.ok) {
-      return { estado: 502, mensaje: 'OpenRouter no pudo responder. Revisa el modelo configurado o inténtalo más tarde.' }
-    }
-
-    const resultado = await respuesta.json()
-    const texto = resultado.choices?.[0]?.message?.content
-    if (typeof texto !== 'string' || !texto.trim()) {
-      return { estado: 502, mensaje: 'OpenRouter devolvió una respuesta vacía.' }
-    }
-    return { texto: texto.trim() }
-  } catch (error) {
-    if (error.name === 'TimeoutError') {
-      return { estado: 504, mensaje: 'OpenRouter tardó demasiado. Vuelve a intentar la consulta.' }
-    }
-    return { estado: 502, mensaje: 'No se pudo obtener una respuesta de OpenRouter.' }
-  }
-}
-
 async function consultar(req, res) {
   const { pregunta, desde, hasta, historial = [] } = req.body ?? {}
   if (!textoValido(pregunta, MAX_PREGUNTA)) {
@@ -132,7 +88,7 @@ async function consultar(req, res) {
   const rango = leerRango(desde, hasta)
   if (rango.error) return res.status(400).json({ mensaje: rango.error })
 
-  const clave = process.env.OPENROUTER_API_KEY?.trim()
+  const clave = claveOpenRouter()
   if (!clave) {
     return res.status(503).json({ mensaje: 'Configura OPENROUTER_API_KEY en el backend y reinicia el servidor.' })
   }

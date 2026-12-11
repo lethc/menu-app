@@ -6,6 +6,7 @@
  *   2. detalle_pedidos → platos: la base ahora impide borrar un plato que tiene pedidos
  *      (antes, borrarlo se llevaba también esos platos de las cuentas y los reportes).
  *   3. inventario: crea las tablas y carga los datos de ejemplo si no hay insumos.
+ *   4. platos: agrega la columna "imagen" (foto de cada plato).
  */
 require('dotenv').config({ quiet: true })
 const { DataTypes } = require('sequelize')
@@ -39,8 +40,17 @@ async function protegerPlatos() {
   console.log('✔ Los pedidos antiguos quedan protegidos contra el borrado de platos')
 }
 
+async function agregarFotos() {
+  const tablas = sequelize.getQueryInterface()
+  const columnas = await tablas.describeTable('platos')
+  if (columnas.imagen) return
+  await tablas.addColumn('platos', 'imagen', { type: DataTypes.STRING(80) })
+  console.log('✔ Columna platos.imagen agregada')
+}
+
 async function actualizar() {
   await protegerPlatos()
+  await agregarFotos() // antes del inventario, que ya consulta los platos con su foto
   const insumos = await cargarInventario()
   if (insumos) console.log(`✔ Inventario cargado: ${insumos} insumos y sus recetas`)
   console.log('✔ Base de datos al día')

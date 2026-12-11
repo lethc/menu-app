@@ -13,6 +13,10 @@ function noEncontrado(req, res) {
 
 // Manejador central de errores. Express 5 envía aquí los errores de las funciones async.
 function manejarErrores(err, req, res, next) {
+  // El cuerpo de la petición supera el límite (por ejemplo, una foto demasiado grande).
+  if (err.type === 'entity.too.large') {
+    return res.status(413).json({ mensaje: 'El archivo es demasiado grande' })
+  }
   if (err instanceof UniqueConstraintError) {
     return res.status(409).json({ mensaje: 'Ya existe un registro con ese valor' })
   }

@@ -15,6 +15,8 @@ const Plato = sequelize.define(
     descripcion: { type: DataTypes.TEXT },
     categoria: { type: DataTypes.STRING(50), allowNull: false },
     precio: { type: DataTypes.DECIMAL(10, 2), allowNull: false, validate: { min: { args: [0.1], msg: 'El precio debe ser mayor que 0' } } },
+    // Nombre del archivo de la foto en backend/uploads/platos (null si el plato no tiene foto).
+    imagen: { type: DataTypes.STRING(80) },
     disponible: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: true },
     // "Eliminar" un plato solo lo retira: la fila se queda porque los pedidos antiguos apuntan a ella.
     retirado: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: false },
