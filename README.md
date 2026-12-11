@@ -47,7 +47,7 @@ En **Carta**, el administrador sube la foto de cada plato (**Subir foto**). El n
 El cliente toca **✦ Asistente**, escribe lo que tiene ganas de comer y recibe hasta 3 platos con foto y precio; al tocar uno se abre su ficha para agregarlo.
 
 - Solo recomienda platos que se pueden pedir en ese momento. No hace pedidos, no llama al mozo ni cobra.
-- Si el mensaje menciona alergias o intolerancias, siempre se agrega que lo confirme con el mozo: las recetas no incluyen todos los ingredientes.
+- Si el mensaje menciona alergias o intolerancias, en lugar del texto de la IA se muestra un aviso fijo que pide confirmarlo con el mozo: las recetas no incluyen todos los ingredientes. Las preguntas siguientes de esa conversación también llevan el aviso.
 - A OpenRouter se envían la carta (con los ingredientes) y lo que escribe el cliente. La conversación queda en la pestaña de su celular.
 - Cada mensaje cuesta saldo: hay un límite de 20 por mesa por hora y 500 al día en total (`ASISTENTE_LIMITE_DIARIO`). Los contadores se reinician con el servidor.
 
