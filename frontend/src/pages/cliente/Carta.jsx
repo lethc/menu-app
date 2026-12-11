@@ -216,6 +216,7 @@ export default function Carta() {
         <Asistente
           token={token}
           platos={datos.platos}
+          carrito={carrito}
           onElegir={setFichaId}
           onAgregar={agregarAlCarrito}
           unidades={unidades}

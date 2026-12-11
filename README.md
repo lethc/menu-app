@@ -48,6 +48,7 @@ En **Carta**, el administrador puede subir o cambiar la foto de cada plato. El n
 
 El cliente toca **✦ Asistente**, escribe lo que tiene ganas de comer y recibe hasta 3 platos con foto, precio y una cantidad sugerida ("dos lomos y dos chichas" → 2 × cada uno). **Agregar al pedido** (o **Agregar todo**) los pasa a su carrito; el pedido solo se envía cuando él lo decide, desde la pestaña **Pedido**. Al tocar un plato se abre su ficha.
 
+- **Completar la comida:** la primera vez que el cliente agrega platos desde el chat y su pedido aún no tiene bebida ni postre, el asistente le sugiere uno (una sola vez por visita, con sus propios botones para agregar). Las categorías se reconocen por el nombre (*Bebidas*, *Postres*).
 - Solo recomienda platos que se pueden pedir en ese momento. No envía pedidos, no llama al mozo ni cobra. Ante una alergia no ofrece el botón de agregar.
 - Si el mensaje menciona alergias o intolerancias, en lugar del texto de la IA se muestra un aviso fijo que pide confirmarlo con el mozo: las recetas no incluyen todos los ingredientes. Las preguntas siguientes de esa conversación también llevan el aviso.
 - A OpenRouter se envían la carta (con los ingredientes) y lo que escribe el cliente. La conversación queda en la pestaña de su celular.

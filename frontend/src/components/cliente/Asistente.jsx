@@ -5,8 +5,12 @@
  * su carrito; el pedido solo se envía cuando él lo decide, desde la pestaña Pedido.
  * La conversación queda en esta pestaña del celular (sessionStorage).
  *
+ * Completar la comida: la primera vez que el cliente agrega platos desde el chat y su pedido
+ * aún no tiene bebida ni postre, el asistente le sugiere uno (una sola vez por visita).
+ *
  * Props:
  *   - platos:     la carta actual (para mostrar foto y precio de lo que recomienda)
+ *   - carrito:    lo que ya tiene en el pedido { platoId: cantidad }
  *   - onElegir:   (platoId) abre la ficha del plato
  *   - onAgregar:  (platoId, cantidad) suma unidades al carrito
  *   - unidades, total, onVerPedido: resumen del carrito y botón para ir a enviarlo
@@ -15,6 +19,9 @@ import { useEffect, useRef, useState } from 'react'
 import api, { mensajeDeError, soles } from '../../api'
 
 const MAXIMO = 300 // el mismo límite que valida el backend
+
+// Las categorías de la carta son texto libre: se reconocen por su nombre (Bebidas, Postres…).
+const esBebidaOPostre = (plato) => /bebida|postre/i.test(plato.categoria)
 
 function leerConversacion(token) {
   try {
@@ -28,11 +35,12 @@ function leerConversacion(token) {
 // traían solo el id: se tratan como una unidad.
 const normalizar = (sugerido) => (typeof sugerido === 'number' ? { id: sugerido, cantidad: 1 } : sugerido)
 
-export default function Asistente({ token, platos, onElegir, onAgregar, unidades, total, onVerPedido, onCerrar }) {
-  // Cada turno: { mensaje, respuesta, platos: [{ id, cantidad }], error }
+export default function Asistente({ token, platos, carrito, onElegir, onAgregar, unidades, total, onVerPedido, onCerrar }) {
+  // Cada turno: { mensaje, respuesta, platos: [{ id, cantidad }], error }. Sin "mensaje" = sugerencia del asistente.
   const [turnos, setTurnos] = useState(() => leerConversacion(token))
   const [texto, setTexto] = useState('')
   const [pendiente, setPendiente] = useState('') // mensaje enviado que espera respuesta
+  const [completando, setCompletando] = useState(false) // esperando la sugerencia de bebida o postre
   const [agregados, setAgregados] = useState(() => new Set()) // "turno-platoId" ya pasados al carrito
   const final = useRef(null)
 
@@ -45,19 +53,21 @@ export default function Asistente({ token, platos, onElegir, onAgregar, unidades
     final.current?.scrollIntoView({ block: 'end' })
   }, [turnos, pendiente])
 
+  // Los últimos turnos dan contexto: así se entiende "¿y algo más barato?".
+  const historialReciente = () =>
+    turnos
+      .filter((t) => !t.error && t.mensaje)
+      .slice(-4)
+      .map(({ mensaje, respuesta }) => ({ mensaje, respuesta }))
+
   async function enviar(evento) {
     evento.preventDefault()
     const mensaje = texto.trim()
-    if (!mensaje || pendiente) return
+    if (!mensaje || pendiente || completando) return
     setTexto('')
     setPendiente(mensaje)
-    // Los últimos turnos dan contexto: así se entiende "¿y algo más barato?".
-    const historial = turnos
-      .filter((t) => !t.error)
-      .slice(-4)
-      .map(({ mensaje, respuesta }) => ({ mensaje, respuesta }))
     try {
-      const { data } = await api.post(`/publico/mesas/${token}/asistente`, { mensaje, historial })
+      const { data } = await api.post(`/publico/mesas/${token}/asistente`, { mensaje, historial: historialReciente() })
       setTurnos((antes) => [...antes, { mensaje, respuesta: data.respuesta, platos: data.platos }])
     } catch (e) {
       setTurnos((antes) => [...antes, { mensaje, respuesta: mensajeDeError(e), platos: [], error: true }])
@@ -70,6 +80,36 @@ export default function Asistente({ token, platos, onElegir, onAgregar, unidades
   function agregar(indice, lista) {
     for (const { id, cantidad } of lista) onAgregar(id, cantidad)
     setAgregados((antes) => new Set([...antes, ...lista.map(({ id }) => `${indice}-${id}`)]))
+    completarComida(lista)
+  }
+
+  // Pide al asistente una bebida o un postre para lo que el cliente lleva en su pedido.
+  async function completarComida(nuevos) {
+    const marca = `chat-completar-${token}`
+    if (completando || sessionStorage.getItem(marca)) return
+
+    // El pedido será lo que ya tenía más lo recién agregado.
+    const suma = { ...carrito }
+    for (const { id, cantidad } of nuevos) suma[id] = (suma[id] || 0) + cantidad
+    const pedido = Object.entries(suma)
+      .map(([id, cantidad]) => ({ id: Number(id), cantidad }))
+      .filter(({ id }) => platos.some((p) => p.id === id))
+    if (pedido.some(({ id }) => esBebidaOPostre(platos.find((p) => p.id === id)))) return
+
+    sessionStorage.setItem(marca, '1') // una sola vez por visita, aunque falle
+    setCompletando(true)
+    try {
+      const { data } = await api.post(`/publico/mesas/${token}/asistente`, {
+        completar: true,
+        pedido,
+        historial: historialReciente(),
+      })
+      if (data.platos.length) setTurnos((antes) => [...antes, { respuesta: data.respuesta, platos: data.platos }])
+    } catch {
+      // Es un extra: si falla, el cliente sigue con su pedido sin ver ningún error.
+    } finally {
+      setCompletando(false)
+    }
   }
 
   return (
@@ -94,7 +134,7 @@ export default function Asistente({ token, platos, onElegir, onAgregar, unidades
             const porAgregar = sugeridos.filter((s) => s.cantidad > 0 && !agregados.has(`${i}-${s.id}`))
             return (
               <div key={i} className="chat-turno">
-                <p className="burbuja propia">{turno.mensaje}</p>
+                {turno.mensaje && <p className="burbuja propia">{turno.mensaje}</p>}
                 <p className={`burbuja ${turno.error ? 'fallo' : ''}`}>{turno.respuesta}</p>
                 {sugeridos.map(({ id, cantidad, plato }) => (
                   <div key={id} className="chat-plato">
@@ -126,9 +166,9 @@ export default function Asistente({ token, platos, onElegir, onAgregar, unidades
               </div>
             )
           })}
-          {pendiente && (
+          {(pendiente || completando) && (
             <div className="chat-turno">
-              <p className="burbuja propia">{pendiente}</p>
+              {pendiente && <p className="burbuja propia">{pendiente}</p>}
               <p className="burbuja">Pensando…</p>
             </div>
           )}
@@ -154,7 +194,7 @@ export default function Asistente({ token, platos, onElegir, onAgregar, unidades
               onChange={(e) => setTexto(e.target.value)}
               autoFocus
             />
-            <button type="submit" className="btn btn-primary" disabled={!texto.trim() || Boolean(pendiente)}>
+            <button type="submit" className="btn btn-primary" disabled={!texto.trim() || Boolean(pendiente) || completando}>
               Enviar
             </button>
           </div>
