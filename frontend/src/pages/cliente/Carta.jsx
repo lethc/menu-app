@@ -6,6 +6,9 @@
  *   - "pedidos":  el estado de lo que ya pidió y el total consumido
  *   - "cuenta":   lo que debe la mesa y el pago desde el celular (Yape, Plin, efectivo, tarjeta)
  *
+ * Al tocar un plato se abre su ficha con la foto en grande, y si el asistente está
+ * configurado aparece un botón para pedirle recomendaciones.
+ *
  * El carrito se guarda en localStorage: si el cliente recarga la página o se
  * le cierra el navegador, no pierde lo que había elegido.
  */
@@ -13,8 +16,10 @@ import { useEffect, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import api, { mensajeDeError, soles } from '../../api'
 import Marca from '../../components/Marca'
+import Asistente from '../../components/cliente/Asistente'
 import Carrito from '../../components/cliente/Carrito'
 import ControlCantidad from '../../components/cliente/ControlCantidad'
+import FichaPlato from '../../components/cliente/FichaPlato'
 import LlamarMozo from '../../components/cliente/LlamarMozo'
 import MiCuenta from '../../components/cliente/MiCuenta'
 import MisPedidos from '../../components/cliente/MisPedidos'
@@ -38,6 +43,8 @@ export default function Carta() {
   // Se pasa una función a useState para que leerCarrito se ejecute solo la primera vez.
   const [carrito, setCarrito] = useState(() => leerCarrito(token))
   const [aviso, setAviso] = useState('') // mensaje de éxito o error al enviar el pedido
+  const [fichaId, setFichaId] = useState(null) // plato abierto en grande (null = ninguno)
+  const [chatAbierto, setChatAbierto] = useState(false)
 
   // Carga la carta al abrir la página.
   function cargarCarta() {
@@ -80,6 +87,14 @@ export default function Carta() {
   // reduce recorre la lista acumulando un valor: aquí, el total de unidades y el total en soles.
   const unidades = lineas.reduce((suma, l) => suma + l.cantidad, 0)
   const total = lineas.reduce((suma, l) => suma + l.plato.precio * l.cantidad, 0)
+
+  const ficha = datos.platos.find((p) => p.id === fichaId)
+
+  // Se vuelve a pedir la carta al abrir el chat: así recomienda sobre lo que hay ahora.
+  function abrirChat() {
+    cargarCarta()
+    setChatAbierto(true)
+  }
 
   async function enviarPedido(nota) {
     setAviso('')
@@ -155,11 +170,14 @@ export default function Carta() {
             <ul className="list-group">
               {platos.map((plato) => (
                 <li key={plato.id} className="list-group-item d-flex justify-content-between align-items-center">
-                  <div className="me-3">
-                    <div className="fw-semibold">{plato.nombre}</div>
-                    {plato.descripcion && <small className="text-muted d-block">{plato.descripcion}</small>}
-                    <span className="fw-semibold">{soles(plato.precio)}</span>
-                  </div>
+                  <button type="button" className="plato-abrir me-3" onClick={() => setFichaId(plato.id)}>
+                    {plato.imagen && <img src={plato.imagen} alt="" loading="lazy" />}
+                    <span>
+                      <span className="fw-semibold d-block">{plato.nombre}</span>
+                      {plato.descripcion && <small className="text-muted d-block">{plato.descripcion}</small>}
+                      <span className="fw-semibold">{soles(plato.precio)}</span>
+                    </span>
+                  </button>
                   <ControlCantidad
                     cantidad={carrito[plato.id] || 0}
                     onCambiar={(c) => cambiarCantidad(plato.id, c)}
@@ -182,6 +200,31 @@ export default function Carta() {
       {vista === 'pedidos' && <MisPedidos token={token} />}
 
       {vista === 'cuenta' && <MiCuenta token={token} />}
+
+      {datos.asistente && vista === 'carta' && !chatAbierto && !ficha && (
+        <button type="button" className={`boton-asistente ${unidades ? 'sobre-barra' : ''}`} onClick={abrirChat}>
+          ✦ Asistente
+        </button>
+      )}
+
+      {chatAbierto && (
+        <Asistente
+          token={token}
+          platos={datos.platos}
+          onElegir={setFichaId}
+          onCerrar={() => setChatAbierto(false)}
+        />
+      )}
+
+      {/* La ficha va después del chat para quedar encima: al cerrarla se vuelve a la conversación */}
+      {ficha && (
+        <FichaPlato
+          plato={ficha}
+          cantidad={carrito[ficha.id] || 0}
+          onCambiar={(c) => cambiarCantidad(ficha.id, c)}
+          onCerrar={() => setFichaId(null)}
+        />
+      )}
 
       {/* Barra fija abajo: aparece en la carta cuando hay algo en el carrito */}
       {vista === 'carta' && unidades > 0 && (

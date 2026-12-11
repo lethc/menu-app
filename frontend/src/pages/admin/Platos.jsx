@@ -4,6 +4,7 @@
  *   - Leer:       cargar() trae los platos al abrir la página (useEffect).
  *   - Crear:      formulario con Formik + Yup.
  *   - Actualizar: botón Disponible / Agotado (además, sin insumos el plato sale solo de la carta).
+ *   - Fotos:      se suben desde la columna Foto (las ve el cliente en la carta).
  *   - Eliminar:   botón Eliminar, con confirmación (retira el plato sin borrar su historial).
  * Después de cada cambio se vuelve a llamar a cargar() para mostrar la lista actualizada.
  */
@@ -11,6 +12,7 @@ import { useEffect, useState } from 'react'
 import { Formik, Form, Field, ErrorMessage } from 'formik'
 import * as Yup from 'yup'
 import api, { mensajeDeError, soles } from '../../api'
+import FotoAdmin from '../../components/FotoAdmin'
 
 const esquema = Yup.object({
   nombre: Yup.string().required('Obligatorio'),
@@ -109,6 +111,7 @@ export default function Platos() {
         <table className="table table-hover bg-white align-middle">
           <thead>
             <tr>
+              <th>Foto</th>
               <th>Plato</th>
               <th>Categoría</th>
               <th className="text-end">Precio</th>
@@ -119,6 +122,9 @@ export default function Platos() {
           <tbody>
             {platos.map((plato) => (
               <tr key={plato.id}>
+                <td>
+                  <FotoAdmin plato={plato} onCambio={cargar} onError={setError} />
+                </td>
                 <td>
                   {plato.nombre}
                   {plato.descripcion && <div className="small text-muted">{plato.descripcion}</div>}
