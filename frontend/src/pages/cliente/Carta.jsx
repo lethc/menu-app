@@ -79,6 +79,11 @@ export default function Carta() {
     })
   }
 
+  // Suma unidades a lo que ya hay en el carrito (lo usa el asistente). El máximo es el del backend.
+  function agregarAlCarrito(platoId, cantidad) {
+    setCarrito((anterior) => ({ ...anterior, [platoId]: Math.min(20, (anterior[platoId] || 0) + cantidad) }))
+  }
+
   // Convierte el carrito { platoId: cantidad } en líneas con los datos del plato.
   // Si un plato se agotó y ya no está en la carta, se ignora.
   const lineas = Object.entries(carrito)
@@ -212,6 +217,13 @@ export default function Carta() {
           token={token}
           platos={datos.platos}
           onElegir={setFichaId}
+          onAgregar={agregarAlCarrito}
+          unidades={unidades}
+          total={total}
+          onVerPedido={() => {
+            setChatAbierto(false)
+            setVista('carrito')
+          }}
           onCerrar={() => setChatAbierto(false)}
         />
       )}

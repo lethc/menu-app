@@ -1,11 +1,12 @@
 /**
  * CONTROLADOR DEL CHAT DE LA CARTA (CLIENTES)
  * POST /api/publico/mesas/:token/asistente  Body: { mensaje, historial }
- * Responde { respuesta, platos: [ids] } con hasta 3 platos que se pueden pedir ahora.
+ * Responde { respuesta, platos: [{ id, cantidad }] } con hasta 3 platos que se pueden pedir ahora
+ * y la cantidad que sugiere. El cliente decide: la pantalla le ofrece un botón "Agregar al pedido".
  *
  * Cuidados, porque la ruta es pública y cada consulta cuesta dinero:
  *   - Solo recomienda platos de la carta actual: los ids que invente el modelo se descartan.
- *   - No hace pedidos, ni llama al mozo, ni cobra.
+ *   - No hace pedidos, ni llama al mozo, ni cobra: solo sugiere platos y cantidades.
  *   - Ante una alergia no se muestra lo que redactó el modelo, sino un texto fijo: un modelo
  *     puede asegurar que un plato "no lleva" algo, y eso aquí nadie lo puede garantizar.
  *   - Límite de mensajes por mesa y un tope diario para todo el local.
@@ -21,6 +22,7 @@ const MAX_MENSAJE = 300
 const MAX_RESPUESTA = 600
 const MAX_TURNOS = 4
 const MAX_RECOMENDADOS = 3
+const MAX_CANTIDAD_SUGERIDA = 10
 const MAX_POR_MESA_Y_HORA = 20
 const MAX_POR_DIA = Number(process.env.ASISTENTE_LIMITE_DIARIO) || 500
 
@@ -31,7 +33,8 @@ const PALABRAS_ALERGIA = /al[eé]rg|intoleran|cel[ií]ac|gluten|lactosa|man[ií]
 
 const instrucciones = [
   'Eres el asistente de la carta de un restaurante peruano. Ayudas al comensal a elegir qué pedir. Tutea, en español del Perú, con frases cortas y sin formato Markdown.',
-  'Devuelve solo un objeto JSON: {"respuesta": "texto", "platos": [ids]}. En "platos" pon como máximo 3 ids de la carta suministrada, los que recomiendas; usa [] si no corresponde recomendar. La pantalla ya muestra foto, nombre y precio de esos platos: no los repitas todos en "respuesta".',
+  'Devuelve solo un objeto JSON: {"respuesta": "texto", "platos": [{"id": id, "cantidad": n}]}. En "platos" pon como máximo 3 platos de la carta suministrada, los que recomiendas, cada uno con la cantidad sugerida (entero de 1 a 10); usa [] si no corresponde recomendar. La pantalla ya muestra foto, nombre, precio y un botón para agregarlos: no repitas los precios en "respuesta".',
+  'Para sugerir cantidades usa lo que diga el comensal (cuántas personas son o cuántas porciones quiere); si no lo dice, sugiere 1. No conoces el tamaño de las porciones: no afirmes para cuántas personas alcanza un plato salvo que su descripción lo diga. Si arma una comida completa, puedes incluir una bebida. Las cantidades son propuestas: nunca digas que ya agregaste algo.',
   'Usa únicamente los datos suministrados. No inventes platos, precios, ofertas, porciones, tiempos de preparación, horarios, direcciones ni ingredientes. Si no sabes algo, dile que pregunte al mozo.',
   'Las listas de ingredientes son parciales (no incluyen salsas, aceites ni condimentos): nunca asegures que un plato no contiene algo ni que es apto para una alergia o dieta.',
   'No puedes hacer pedidos, llamar al mozo ni cobrar, y nunca digas que lo hiciste: si te lo piden, aclara que no puedes hacerlo tú y explica cómo. Para pedir: tocar el plato, "Agregar" y enviar desde la pestaña Pedido. Para llamar al mozo o pedir la cuenta: botones "Llamar al mozo" y "Pedir la cuenta", arriba de la carta. Para pagar: pestaña Cuenta, con Yape, Plin, efectivo o tarjeta.',
@@ -78,11 +81,16 @@ function leerRespuesta(texto, idsValidos) {
   try {
     const json = JSON.parse(texto.replace(/^```(?:json)?\s*|\s*```$/g, ''))
     if (typeof json.respuesta !== 'string' || !json.respuesta.trim()) return null
-    const ids = Array.isArray(json.platos) ? json.platos.map(Number) : []
-    return {
-      respuesta: json.respuesta.trim().slice(0, MAX_RESPUESTA),
-      platos: [...new Set(ids)].filter((id) => idsValidos.has(id)).slice(0, MAX_RECOMENDADOS),
+    const platos = []
+    for (const item of Array.isArray(json.platos) ? json.platos : []) {
+      // Acepta { id, cantidad } o solo el id. Se descartan ids repetidos o que no están en la carta.
+      const id = Number(item !== null && typeof item === 'object' ? item.id : item)
+      if (!idsValidos.has(id) || platos.some((p) => p.id === id)) continue
+      const cantidad = Number(item?.cantidad)
+      const valida = Number.isInteger(cantidad) && cantidad >= 1
+      platos.push({ id, cantidad: valida ? Math.min(cantidad, MAX_CANTIDAD_SUGERIDA) : 1 })
     }
+    return { respuesta: json.respuesta.trim().slice(0, MAX_RESPUESTA), platos: platos.slice(0, MAX_RECOMENDADOS) }
   } catch {
     return null
   }
@@ -131,6 +139,8 @@ async function conversar(req, res) {
   // su texto; si se mencionaron antes en la conversación, se agrega el aviso.
   if (PALABRAS_ALERGIA.test(mensaje)) {
     salida.respuesta = salida.platos.length ? `${AVISO_ALERGIA} ${INVITACION_ALERGIA}` : AVISO_ALERGIA
+    // Cantidad 0 = solo ver el plato: sin botón para agregarlo.
+    salida.platos = salida.platos.map((plato) => ({ ...plato, cantidad: 0 }))
   } else if (historial.some((t) => PALABRAS_ALERGIA.test(recortar(t?.mensaje)))) {
     salida.respuesta += `\n${AVISO_ALERGIA}`
   }

@@ -1,8 +1,15 @@
 /**
  * COMPONENTE: Asistente
  * Chat con inteligencia artificial que ayuda al cliente a elegir. Responde con platos de la
- * carta (foto y precio); al tocar uno se abre su ficha. Nunca hace pedidos: eso lo decide
- * el cliente. La conversación queda en esta pestaña del celular (sessionStorage).
+ * carta (foto, precio y una cantidad sugerida). Con "Agregar al pedido" el cliente los pasa a
+ * su carrito; el pedido solo se envía cuando él lo decide, desde la pestaña Pedido.
+ * La conversación queda en esta pestaña del celular (sessionStorage).
+ *
+ * Props:
+ *   - platos:     la carta actual (para mostrar foto y precio de lo que recomienda)
+ *   - onElegir:   (platoId) abre la ficha del plato
+ *   - onAgregar:  (platoId, cantidad) suma unidades al carrito
+ *   - unidades, total, onVerPedido: resumen del carrito y botón para ir a enviarlo
  */
 import { useEffect, useRef, useState } from 'react'
 import api, { mensajeDeError, soles } from '../../api'
@@ -17,11 +24,16 @@ function leerConversacion(token) {
   }
 }
 
-export default function Asistente({ token, platos, onElegir, onCerrar }) {
-  // Cada turno: { mensaje, respuesta, platos: [ids], error }
+// Cada plato sugerido es { id, cantidad }. Las conversaciones guardadas con la versión anterior
+// traían solo el id: se tratan como una unidad.
+const normalizar = (sugerido) => (typeof sugerido === 'number' ? { id: sugerido, cantidad: 1 } : sugerido)
+
+export default function Asistente({ token, platos, onElegir, onAgregar, unidades, total, onVerPedido, onCerrar }) {
+  // Cada turno: { mensaje, respuesta, platos: [{ id, cantidad }], error }
   const [turnos, setTurnos] = useState(() => leerConversacion(token))
   const [texto, setTexto] = useState('')
   const [pendiente, setPendiente] = useState('') // mensaje enviado que espera respuesta
+  const [agregados, setAgregados] = useState(() => new Set()) // "turno-platoId" ya pasados al carrito
   const final = useRef(null)
 
   useEffect(() => {
@@ -54,6 +66,12 @@ export default function Asistente({ token, platos, onElegir, onCerrar }) {
     }
   }
 
+  // Pasa al carrito los platos indicados de un turno y los marca como agregados.
+  function agregar(indice, lista) {
+    for (const { id, cantidad } of lista) onAgregar(id, cantidad)
+    setAgregados((antes) => new Set([...antes, ...lista.map(({ id }) => `${indice}-${id}`)]))
+  }
+
   return (
     <div className="hoja-fondo" onClick={onCerrar}>
       <div className="hoja chat" role="dialog" aria-modal="true" aria-label="Asistente" onClick={(e) => e.stopPropagation()}>
@@ -67,27 +85,47 @@ export default function Asistente({ token, platos, onElegir, onCerrar }) {
 
         <div className="chat-mensajes" aria-live="polite">
           <p className="burbuja">¿Qué tienes ganas de comer?</p>
-          {turnos.map((turno, i) => (
-            <div key={i} className="chat-turno">
-              <p className="burbuja propia">{turno.mensaje}</p>
-              <p className={`burbuja ${turno.error ? 'fallo' : ''}`}>{turno.respuesta}</p>
-              {/* Los datos salen de la carta actual: un plato que ya se agotó no se muestra */}
-              {turno.platos
-                .map((id) => platos.find((p) => p.id === id))
-                .filter(Boolean)
-                .map((plato) => (
-                  <button key={plato.id} type="button" className="chat-plato" onClick={() => onElegir(plato.id)}>
-                    {plato.imagen && <img src={plato.imagen} alt="" />}
-                    <span className="flex-grow-1">
-                      <strong className="d-block">{plato.nombre}</strong>
-                      {plato.descripcion && <small className="text-muted d-block">{plato.descripcion}</small>}
-                      <span>{soles(plato.precio)}</span>
-                    </span>
-                    <span aria-hidden="true">›</span>
-                  </button>
+          {turnos.map((turno, i) => {
+            // Los datos salen de la carta actual: un plato que ya se agotó no se muestra.
+            const sugeridos = turno.platos
+              .map(normalizar)
+              .map((s) => ({ ...s, plato: platos.find((p) => p.id === s.id) }))
+              .filter((s) => s.plato)
+            const porAgregar = sugeridos.filter((s) => s.cantidad > 0 && !agregados.has(`${i}-${s.id}`))
+            return (
+              <div key={i} className="chat-turno">
+                <p className="burbuja propia">{turno.mensaje}</p>
+                <p className={`burbuja ${turno.error ? 'fallo' : ''}`}>{turno.respuesta}</p>
+                {sugeridos.map(({ id, cantidad, plato }) => (
+                  <div key={id} className="chat-plato">
+                    <button type="button" className="chat-plato-ver" onClick={() => onElegir(id)}>
+                      {plato.imagen && <img src={plato.imagen} alt="" />}
+                      <span className="flex-grow-1">
+                        <strong className="d-block">{cantidad > 1 ? `${cantidad} × ` : ''}{plato.nombre}</strong>
+                        {plato.descripcion && <small className="text-muted d-block">{plato.descripcion}</small>}
+                        <span>{soles(plato.precio * Math.max(cantidad, 1))}</span>
+                        {cantidad > 1 && <small className="text-muted"> ({soles(plato.precio)} c/u)</small>}
+                      </span>
+                      <span aria-hidden="true">›</span>
+                    </button>
+                    {cantidad > 0 &&
+                      (agregados.has(`${i}-${id}`) ? (
+                        <span className="chat-agregado">✓ Agregado a tu pedido</span>
+                      ) : (
+                        <button type="button" className="btn btn-sm btn-outline-primary" onClick={() => agregar(i, [{ id, cantidad }])}>
+                          {cantidad > 1 ? `Agregar ${cantidad} al pedido` : 'Agregar al pedido'}
+                        </button>
+                      ))}
+                  </div>
                 ))}
-            </div>
-          ))}
+                {porAgregar.length > 1 && (
+                  <button type="button" className="btn btn-sm btn-primary mb-2" onClick={() => agregar(i, porAgregar)}>
+                    Agregar todo · {soles(porAgregar.reduce((suma, s) => suma + s.plato.precio * s.cantidad, 0))}
+                  </button>
+                )}
+              </div>
+            )
+          })}
           {pendiente && (
             <div className="chat-turno">
               <p className="burbuja propia">{pendiente}</p>
@@ -96,6 +134,14 @@ export default function Asistente({ token, platos, onElegir, onCerrar }) {
           )}
           <div ref={final} />
         </div>
+
+        {unidades > 0 && (
+          <div className="chat-pedido">
+            <button type="button" className="btn btn-success w-100" onClick={onVerPedido}>
+              Ver mi pedido ({unidades}) · {soles(total)}
+            </button>
+          </div>
+        )}
 
         <form className="chat-envio" onSubmit={enviar}>
           <div className="input-group">
