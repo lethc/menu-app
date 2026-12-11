@@ -7,21 +7,22 @@
  *
  * Completar la comida: la primera vez que el cliente agrega platos desde el chat y su pedido
  * aún no tiene bebida ni postre, el asistente le sugiere uno (una sola vez por visita).
+ * También se puede pedir con el botón del resumen del pedido (completarAlAbrir): ahí sí se
+ * responde siempre, porque el cliente lo pidió.
  *
  * Props:
  *   - platos:     la carta actual (para mostrar foto y precio de lo que recomienda)
  *   - carrito:    lo que ya tiene en el pedido { platoId: cantidad }
+ *   - completarAlAbrir: al abrirse, sugiere de inmediato una bebida o un postre
  *   - onElegir:   (platoId) abre la ficha del plato
  *   - onAgregar:  (platoId, cantidad) suma unidades al carrito
  *   - unidades, total, onVerPedido: resumen del carrito y botón para ir a enviarlo
  */
 import { useEffect, useRef, useState } from 'react'
 import api, { mensajeDeError, soles } from '../../api'
+import { esBebidaOPostre } from './categorias'
 
 const MAXIMO = 300 // el mismo límite que valida el backend
-
-// Las categorías de la carta son texto libre: se reconocen por su nombre (Bebidas, Postres…).
-const esBebidaOPostre = (plato) => /bebida|postre/i.test(plato.categoria)
 
 function leerConversacion(token) {
   try {
@@ -35,7 +36,7 @@ function leerConversacion(token) {
 // traían solo el id: se tratan como una unidad.
 const normalizar = (sugerido) => (typeof sugerido === 'number' ? { id: sugerido, cantidad: 1 } : sugerido)
 
-export default function Asistente({ token, platos, carrito, onElegir, onAgregar, unidades, total, onVerPedido, onCerrar }) {
+export default function Asistente({ token, platos, carrito, completarAlAbrir, onElegir, onAgregar, unidades, total, onVerPedido, onCerrar }) {
   // Cada turno: { mensaje, respuesta, platos: [{ id, cantidad }], error }. Sin "mensaje" = sugerencia del asistente.
   const [turnos, setTurnos] = useState(() => leerConversacion(token))
   const [texto, setTexto] = useState('')
@@ -43,6 +44,7 @@ export default function Asistente({ token, platos, carrito, onElegir, onAgregar,
   const [completando, setCompletando] = useState(false) // esperando la sugerencia de bebida o postre
   const [agregados, setAgregados] = useState(() => new Set()) // "turno-platoId" ya pasados al carrito
   const final = useRef(null)
+  const lanzado = useRef(false) // evita pedir la sugerencia dos veces (React repite los efectos en desarrollo)
 
   useEffect(() => {
     sessionStorage.setItem(`chat-${token}`, JSON.stringify(turnos))
@@ -76,6 +78,13 @@ export default function Asistente({ token, platos, carrito, onElegir, onAgregar,
     }
   }
 
+  // Si el chat se abrió desde el botón del resumen del pedido, la sugerencia se pide al instante.
+  useEffect(() => {
+    if (!completarAlAbrir || lanzado.current) return
+    lanzado.current = true
+    completarComida([], true)
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
+
   // Pasa al carrito los platos indicados de un turno y los marca como agregados.
   function agregar(indice, lista) {
     for (const { id, cantidad } of lista) onAgregar(id, cantidad)
@@ -84,29 +93,32 @@ export default function Asistente({ token, platos, carrito, onElegir, onAgregar,
   }
 
   // Pide al asistente una bebida o un postre para lo que el cliente lleva en su pedido.
-  async function completarComida(nuevos) {
+  // "pedido" = el cliente lo pidió con el botón: se responde siempre, aunque ya haya habido una sugerencia.
+  async function completarComida(nuevos, pedido = false) {
     const marca = `chat-completar-${token}`
-    if (completando || sessionStorage.getItem(marca)) return
+    if (completando || (!pedido && sessionStorage.getItem(marca))) return
 
     // El pedido será lo que ya tenía más lo recién agregado.
     const suma = { ...carrito }
     for (const { id, cantidad } of nuevos) suma[id] = (suma[id] || 0) + cantidad
-    const pedido = Object.entries(suma)
+    const lineas = Object.entries(suma)
       .map(([id, cantidad]) => ({ id: Number(id), cantidad }))
       .filter(({ id }) => platos.some((p) => p.id === id))
-    if (pedido.some(({ id }) => esBebidaOPostre(platos.find((p) => p.id === id)))) return
+    if (lineas.length === 0 || lineas.some(({ id }) => esBebidaOPostre(platos.find((p) => p.id === id)))) return
 
     sessionStorage.setItem(marca, '1') // una sola vez por visita, aunque falle
     setCompletando(true)
     try {
       const { data } = await api.post(`/publico/mesas/${token}/asistente`, {
         completar: true,
-        pedido,
+        pedido: lineas,
         historial: historialReciente(),
       })
-      if (data.platos.length) setTurnos((antes) => [...antes, { respuesta: data.respuesta, platos: data.platos }])
-    } catch {
-      // Es un extra: si falla, el cliente sigue con su pedido sin ver ningún error.
+      // Sin botón del cliente, solo se muestra si hay algo que sugerir.
+      if (pedido || data.platos.length) setTurnos((antes) => [...antes, { respuesta: data.respuesta, platos: data.platos }])
+    } catch (e) {
+      // Sugerencia automática: si falla, el cliente sigue sin ver ningún error. Si la pidió él, sí se le avisa.
+      if (pedido) setTurnos((antes) => [...antes, { respuesta: mensajeDeError(e), platos: [], error: true }])
     } finally {
       setCompletando(false)
     }

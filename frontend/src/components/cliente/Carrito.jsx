@@ -7,12 +7,13 @@
  *   - onCambiar:  (platoId, cantidad) para cambiar una cantidad
  *   - onEnviar:   (nota) envía el pedido; devuelve una promesa
  *   - onVolver:   regresa a la carta
+ *   - onCompletar: (opcional) abre el asistente para que sugiera una bebida o un postre
  */
 import { useState } from 'react'
 import { soles } from '../../api'
 import ControlCantidad from './ControlCantidad'
 
-export default function Carrito({ lineas, onCambiar, onEnviar, onVolver }) {
+export default function Carrito({ lineas, onCambiar, onEnviar, onVolver, onCompletar }) {
   const [nota, setNota] = useState('') // texto del textarea (formulario controlado)
   const [enviando, setEnviando] = useState(false)
 
@@ -58,6 +59,12 @@ export default function Carrito({ lineas, onCambiar, onEnviar, onVolver }) {
           <span>{soles(total)}</span>
         </li>
       </ul>
+
+      {onCompletar && (
+        <button type="button" className="btn btn-outline-primary w-100 mb-3" onClick={onCompletar}>
+          ✦ ¿Completo mi comida? Sugiéreme una bebida o un postre
+        </button>
+      )}
 
       <label htmlFor="nota" className="form-label">
         Nota para la cocina (opcional)

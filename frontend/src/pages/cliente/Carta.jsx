@@ -20,6 +20,7 @@ import Asistente from '../../components/cliente/Asistente'
 import Carrito from '../../components/cliente/Carrito'
 import ControlCantidad from '../../components/cliente/ControlCantidad'
 import FichaPlato from '../../components/cliente/FichaPlato'
+import { esBebidaOPostre } from '../../components/cliente/categorias'
 import LlamarMozo from '../../components/cliente/LlamarMozo'
 import MiCuenta from '../../components/cliente/MiCuenta'
 import MisPedidos from '../../components/cliente/MisPedidos'
@@ -45,6 +46,7 @@ export default function Carta() {
   const [aviso, setAviso] = useState('') // mensaje de éxito o error al enviar el pedido
   const [fichaId, setFichaId] = useState(null) // plato abierto en grande (null = ninguno)
   const [chatAbierto, setChatAbierto] = useState(false)
+  const [completarAlAbrir, setCompletarAlAbrir] = useState(false) // el chat se abrió desde el resumen del pedido
 
   // Carga la carta al abrir la página.
   function cargarCarta() {
@@ -96,8 +98,9 @@ export default function Carta() {
   const ficha = datos.platos.find((p) => p.id === fichaId)
 
   // Se vuelve a pedir la carta al abrir el chat: así recomienda sobre lo que hay ahora.
-  function abrirChat() {
+  function abrirChat(completar = false) {
     cargarCarta()
+    setCompletarAlAbrir(completar)
     setChatAbierto(true)
   }
 
@@ -199,6 +202,12 @@ export default function Carta() {
           onCambiar={cambiarCantidad}
           onEnviar={enviarPedido}
           onVolver={() => setVista('carta')}
+          // El botón solo aparece si el asistente está activo y al pedido le falta bebida o postre.
+          onCompletar={
+            datos.asistente && lineas.length > 0 && !lineas.some((l) => esBebidaOPostre(l.plato))
+              ? () => abrirChat(true)
+              : undefined
+          }
         />
       )}
 
@@ -207,7 +216,7 @@ export default function Carta() {
       {vista === 'cuenta' && <MiCuenta token={token} />}
 
       {datos.asistente && vista === 'carta' && !chatAbierto && !ficha && (
-        <button type="button" className={`boton-asistente ${unidades ? 'sobre-barra' : ''}`} onClick={abrirChat}>
+        <button type="button" className={`boton-asistente ${unidades ? 'sobre-barra' : ''}`} onClick={() => abrirChat()}>
           ✦ Asistente
         </button>
       )}
@@ -217,6 +226,7 @@ export default function Carta() {
           token={token}
           platos={datos.platos}
           carrito={carrito}
+          completarAlAbrir={completarAlAbrir}
           onElegir={setFichaId}
           onAgregar={agregarAlCarrito}
           unidades={unidades}

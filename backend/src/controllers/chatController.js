@@ -160,7 +160,10 @@ async function conversar(req, res) {
   // Al completar la comida no se repite lo que el cliente ya agregó.
   if (completar) {
     const yaPedidos = new Set(lineas.map(({ plato }) => plato.id))
+    const antes = salida.platos.length
     salida.platos = salida.platos.filter((plato) => !yaPedidos.has(plato.id))
+    // Si solo había repetidos, el texto del modelo hablaría de platos que ya no se muestran.
+    if (antes > 0 && salida.platos.length === 0) salida.respuesta = 'Tu pedido ya se ve completo. Si quieres otra cosa, escríbeme.'
   }
 
   // Las alergias no se dejan en manos del modelo. Si este mensaje las menciona, se reemplaza
