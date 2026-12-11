@@ -9,6 +9,7 @@
     "start": "node src/server.js",
     "menu:publico": "node src/menuPublico.js",
     "db:seed": "node src/database/seed.js",
+    "db:fotos": "node src/database/fotosCarta.js",
     "db:sync": "node src/database/sync.js",
     "db:historial": "node src/database/historial.js",
     "db:inventario": "node src/database/inventario.js",

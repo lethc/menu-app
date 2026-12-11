@@ -1,13 +1,15 @@
 /**
  * FOTOS DE LOS PLATOS
- * Las fotos se guardan como archivos en backend/uploads/platos (fuera de git);
- * en la base de datos solo queda el nombre del archivo.
+ * Las fotos subidas se guardan en backend/uploads/platos (fuera de git).
+ * Las fotos de la carta inicial se distribuyen con la aplicación.
  */
 const { mkdir, writeFile, unlink } = require('node:fs/promises')
 const { randomUUID } = require('node:crypto')
 const path = require('node:path')
 
 const CARPETA = path.resolve(__dirname, '../../uploads/platos')
+const PREFIJO_CARTA_BASE = 'carta-base'
+const CARPETA_CARTA_BASE = path.resolve(__dirname, '../assets', PREFIJO_CARTA_BASE)
 
 // El tipo se reconoce por los primeros bytes del archivo, no por lo que diga el navegador.
 function extension(datos) {
@@ -27,9 +29,11 @@ async function guardarImagen(datos) {
   return nombre
 }
 
-// Borra una foto anterior. Si el archivo ya no existe, no pasa nada.
+// Solo las fotos subidas se borran del disco al quitarlas de un plato.
 async function borrarImagen(nombre) {
-  if (nombre) await unlink(path.join(CARPETA, nombre)).catch(() => {})
+  if (nombre && !nombre.startsWith(`${PREFIJO_CARTA_BASE}/`)) {
+    await unlink(path.join(CARPETA, nombre)).catch(() => {})
+  }
 }
 
 // Convierte el plato de la base en el que se envía al navegador: "imagen" pasa a ser una URL.
@@ -39,4 +43,4 @@ function conImagen(plato) {
   return { ...datos, imagen: datos.imagen ? `/api/publico/imagenes/${datos.imagen}` : null }
 }
 
-module.exports = { CARPETA, guardarImagen, borrarImagen, conImagen }
+module.exports = { CARPETA, CARPETA_CARTA_BASE, PREFIJO_CARTA_BASE, guardarImagen, borrarImagen, conImagen }

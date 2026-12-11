@@ -6,9 +6,10 @@
 const { Router, static: archivos } = require('express')
 const publico = require('../controllers/publicoController')
 const asistente = require('../controllers/chatController')
-const { CARPETA } = require('../utils/imagenes')
+const { CARPETA, CARPETA_CARTA_BASE, PREFIJO_CARTA_BASE } = require('../utils/imagenes')
 
 const router = Router()
+router.use(`/imagenes/${PREFIJO_CARTA_BASE}`, archivos(CARPETA_CARTA_BASE, { maxAge: '1d', index: false }))
 // Fotos de los platos. El nombre cambia con cada foto nueva, así que se pueden guardar en caché.
 router.use('/imagenes', archivos(CARPETA, { maxAge: '30d', immutable: true, index: false }))
 router.get('/mesas/:token', publico.verCarta)

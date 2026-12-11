@@ -10,6 +10,7 @@ const crypto = require('crypto')
 const bcrypt = require('bcryptjs')
 const { sequelize, Piso, Mesa, Empleado, Plato } = require('../models')
 const cargarInventario = require('./inventario')
+const cartaBase = require('./cartaBase')
 
 // Contraseña de prueba para todos los empleados (documentada en el README).
 const PASSWORD_DEMO = 'demo1234'
@@ -63,21 +64,7 @@ async function seed() {
   )
 
   // Carta
-  await Plato.bulkCreate([
-    { categoria: 'Entradas', nombre: 'Causa limeña', precio: 18, descripcion: 'Papa amarilla, pollo y palta' },
-    { categoria: 'Entradas', nombre: 'Papa a la huancaína', precio: 15, descripcion: 'Con huevo y aceituna' },
-    { categoria: 'Entradas', nombre: 'Leche de tigre', precio: 16, descripcion: 'Con chicharrón de calamar' },
-    { categoria: 'Fondos', nombre: 'Ceviche clásico', precio: 35, descripcion: 'Pescado del día, camote y choclo' },
-    { categoria: 'Fondos', nombre: 'Lomo saltado', precio: 38, descripcion: 'Con papas fritas y arroz' },
-    { categoria: 'Fondos', nombre: 'Ají de gallina', precio: 28, descripcion: 'Con arroz y papa' },
-    { categoria: 'Fondos', nombre: 'Arroz con mariscos', precio: 36 },
-    { categoria: 'Fondos', nombre: 'Jalea mixta', precio: 42, descripcion: 'Para compartir' },
-    { categoria: 'Bebidas', nombre: 'Chicha morada (jarra)', precio: 15 },
-    { categoria: 'Bebidas', nombre: 'Limonada (jarra)', precio: 14 },
-    { categoria: 'Bebidas', nombre: 'Inca Kola 500 ml', precio: 6 },
-    { categoria: 'Postres', nombre: 'Suspiro a la limeña', precio: 12 },
-    { categoria: 'Postres', nombre: 'Mazamorra morada', precio: 10, disponible: false },
-  ])
+  await Plato.bulkCreate(cartaBase)
 
   // Insumos y recetas (van después de la carta porque las recetas apuntan a los platos)
   await cargarInventario()
