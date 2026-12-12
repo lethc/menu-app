@@ -1,13 +1,20 @@
+const { Op } = require('sequelize')
 const { sequelize, Plato } = require('../models')
+const { PREFIJO_CARTA_BASE } = require('../utils/imagenes')
 const cartaBase = require('./cartaBase')
+
+// Estas dos porciones usaban la foto de muestra del cuarto de pollo.
+const porcionesConFotoDelCuarto = new Set(['Pollo a la brasa (1/2)', 'Pollo a la brasa (entero)'])
+const fotoDelCuarto = `${PREFIJO_CARTA_BASE}/pollo-a-la-brasa.webp`
 
 async function cargarFotos() {
   const total = await sequelize.transaction(async (transaction) => {
     let actualizados = 0
     for (const { nombre, categoria, imagen } of cartaBase) {
       if (!imagen) continue
+      const imagenActual = porcionesConFotoDelCuarto.has(nombre) ? { [Op.or]: [null, fotoDelCuarto] } : null
       const [cantidad] = await Plato.update({ imagen }, {
-        where: { nombre, categoria, imagen: null, retirado: false },
+        where: { nombre, categoria, imagen: imagenActual, retirado: false },
         transaction,
       })
       actualizados += cantidad

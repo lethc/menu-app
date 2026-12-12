@@ -40,7 +40,7 @@ El cliente toca **Llamar al mozo** o **Pedir la cuenta**. **Pedir la cuenta** so
 
 ## Fotos de los platos
 
-27 de los 31 productos de la carta inicial incluyen fotos de muestra (el arroz con pollo, el arroz chaufa, el pollo broaster y la salchipapa todavía no: súbelas desde **Carta**; los tres tamaños del pollo a la brasa comparten la misma foto). Si la base de datos ya existe, ejecuta `npm run db:fotos` desde `backend` (o `docker compose exec api npm run db:fotos` después de reconstruir la imagen). El comando asigna fotos a los productos de la carta inicial que estén sin foto y conserva las que ya tienen.
+Los 31 productos de la carta inicial incluyen fotos de muestra, con una foto por cada tamaño de pollo a la brasa. Si la base de datos ya existe, ejecuta `npm run db:fotos` desde `backend` (o `docker compose exec api npm run db:fotos` después de reconstruir la imagen). El comando completa las fotos faltantes y actualiza las porciones de pollo que aún usan la foto de muestra del cuarto. Conserva las fotos subidas desde **Carta**.
 
 En **Carta**, el administrador puede subir o cambiar la foto de cada plato. El navegador la reduce a 1000 px antes de enviarla. El cliente ve la miniatura en la carta y, al tocar el plato, la foto en grande. Las fotos subidas se guardan en `backend/uploads/` (inclúyelas en las copias de seguridad).
 
