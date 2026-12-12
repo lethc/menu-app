@@ -19,6 +19,7 @@
 const { Ingrediente, Insumo } = require('../models')
 const restaurante = require('../config/restaurante')
 const { platosEnCarta } = require('../utils/carta')
+const { responderCuenta, responderPedidos, dividirCuenta, PREGUNTA_PERSONAS } = require('../utils/cuentaMesa')
 const { revisarNota, ingredientesEvitados, llevaAlguno, nombra } = require('../utils/notas')
 const { claveOpenRouter, solicitarModelo } = require('../utils/openrouter')
 const { buscarMesa } = require('./publicoController')
@@ -41,7 +42,7 @@ const PALABRAS_ALERGIA = /al[eé]rg|intoleran|cel[ií]ac|gluten|lactosa|man[ií]
 
 const instrucciones = [
   'Eres el asistente de la carta de un restaurante peruano. Ayudas al comensal a elegir qué pedir. Tutea, en español del Perú, con frases cortas y sin formato Markdown.',
-  'Devuelve solo un objeto JSON: {"respuesta": "texto", "platos": [{"id": id, "cantidad": n}], "nota": "texto o null"}. En "platos" pon como máximo 3 platos de la carta suministrada, los que recomiendas, cada uno con la cantidad sugerida (entero de 1 a 10); usa [] si no corresponde recomendar. La pantalla ya muestra foto, nombre, precio y un botón para agregarlos: no repitas los precios en "respuesta".',
+  'Devuelve solo un objeto JSON: {"respuesta": "texto", "platos": [{"id": id, "cantidad": n}], "nota": "texto o null", "consulta": null o "cuenta" o "pedidos" o "dividir", "personas": entero o null}. En "platos" pon como máximo 3 platos de la carta suministrada, los que recomiendas, cada uno con la cantidad sugerida (entero de 1 a 10); usa [] si no corresponde recomendar. La pantalla ya muestra foto, nombre, precio y un botón para agregarlos: no repitas los precios en "respuesta".',
   'Para sugerir cantidades usa lo que diga el comensal (cuántas personas son o cuántas porciones quiere); si no lo dice, sugiere 1. No conoces el tamaño de las porciones: no afirmes para cuántas personas alcanza un plato salvo que su descripción lo diga. Las cantidades son propuestas: nunca digas que ya agregaste algo.',
   'Usa únicamente los datos suministrados. No inventes platos, precios, ofertas, porciones, tiempos de preparación, horarios, direcciones ni ingredientes. Si no sabes algo, dile que pregunte al mozo.',
   'Las listas de ingredientes son parciales (no incluyen salsas, aceites ni condimentos): nunca asegures que un plato no contiene algo ni que es apto para una alergia o dieta.',
@@ -49,6 +50,7 @@ const instrucciones = [
   'Si pide o pregunta por un plato concreto de la carta, inclúyelo en "platos".',
   'Responde siempre a lo último que dice el comensal. "pedidoActual" es solo contexto: sin "tarea", no le ofrezcas bebida ni postre a menos que los pida o hable de completar su comida. Una respuesta corta ("sí", "dale", "ok", "claro") acepta lo último que tú ofreciste en la conversación: hazlo (por ejemplo, si ofreciste "otro plato sin arroz", recomienda platos distintos al que ya pidió). Si el comensal te corrige ("esos no son platos"), reconoce el error en una frase y ofrece lo que sí pidió; nunca repitas las mismas sugerencias. "Plato", "plato fuerte" o "fondo" son platos de la categoría Fondos (una entrada solo si la pide), nunca bebidas ni postres. Si pide algo "sin" un ingrediente, si recibes "sinIngrediente", recomienda únicamente platos de "platosQueNoLlevanEso" y recuerda en una frase que esas listas son parciales.',
   'Nunca propongas una nota que quite lo que define al plato (arroz del arroz chaufa, papa de la salchipapa, pescado del ceviche): explica que la cocina no puede prepararlo así y ofrece otro plato.',
+  'Si el comensal pregunta por su cuenta o cuánto lleva consumido o debe: "consulta": "cuenta". Si pregunta por el estado de su pedido (si ya viene, si tarda, qué falta): "consulta": "pedidos". Si pide dividir la cuenta o saber cuánto paga cada uno: "consulta": "dividir" y en "personas" el número de personas que diga ("somos 4" → 4; si no lo dice, null). Si en tu mensaje anterior preguntaste entre cuántas personas dividir y contesta con un número, usa "dividir" con ese número. En estos casos NO calcules ni inventes montos, estados ni tiempos: el sistema los pone con los datos reales de la mesa; en "respuesta" escribe solo una frase corta de introducción. Para cualquier otra pregunta, "consulta": null. Si quiere pedir la cuenta al mozo o pagar, no es una consulta ("consulta": null): eso se hace con el botón "Pedir la cuenta" o la pestaña Cuenta, aunque diga cuántos son.',
   'Si el comensal pide cambiar o quitar algo de un plato ("sin cebolla", "poco picante", "bien cocido"), escribe en "nota" una frase muy corta para la cocina, con el nombre del plato si se sabe (ejemplo: "Lomo saltado: sin cebolla"); si no, "nota": null. "pedidoActual", si viene, es lo que ya tiene en su pedido: úsalo para saber a qué plato se refiere. Si el plato ya está en "pedidoActual" y el comensal solo pide un cambio, no lo repitas en "platos" (dejaría agregarlo dos veces). En "respuesta" nunca digas "anoté", "quedó anotado" ni "ya lo pedí": solo propones la nota y el comensal la confirma con un botón. Di algo como "Te propongo esta nota para la cocina". La cocina la revisa, pero no se garantiza el cambio. No uses "nota" para alergias.',
   'Si recibes "tarea": "completar la comida", el comensal acaba de agregar platos a su pedido ("pedidoActual"): sugiere 1 o 2 platos de otra categoría, preferentemente una bebida o un postre que combine con lo que pidió y que no esté ya en su pedido, con una cantidad acorde a las porciones pedidas. En "respuesta" escribe una frase breve y amable. Si ya tiene bebida y postre, o no hay nada adecuado, usa "platos": [].',
   'Si preguntan algo ajeno a la carta o a este restaurante, di que solo puedes ayudar con la carta y su pedido, y usa "platos": [].',
@@ -111,10 +113,15 @@ function leerRespuesta(texto, idsValidos) {
       respuesta = respuesta.replaceAll(AVISO_NOTA, '').replace(/\b(anot(é|ado|amos)|apunt(é|ado))\b/gi, 'propongo').trim()
       respuesta = `${respuesta} ${AVISO_NOTA}`
     }
+    // Solo se aceptan las consultas conocidas; "personas" tiene que ser un entero.
+    const consulta = ['cuenta', 'pedidos', 'dividir'].includes(json.consulta) ? json.consulta : null
+    const personas = Number.isInteger(json.personas) ? json.personas : null
     return {
       respuesta,
       platos: platos.slice(0, MAX_RECOMENDADOS),
       nota: nota || null,
+      consulta,
+      personas,
     }
   } catch {
     return null
@@ -161,6 +168,14 @@ async function conversar(req, res) {
   if (!completar) {
     const absurda = await revisarNota(mensaje, { pedido: lineas?.map((l) => l.plato), carta: platos, soloNombrados: true })
     if (absurda) return res.json({ respuesta: absurda.mensaje, platos: [], nota: null })
+  }
+
+  // Si el asistente acaba de preguntar entre cuántas personas dividir y el cliente contesta con un número
+  // ("5", "somos 5"), se divide directamente: no hace falta la IA para eso.
+  const ultimaRespuesta = historial.at(-1)?.respuesta
+  const soloNumero = !completar && typeof mensaje === 'string' && /^\s*(?:somos\s+)?(\d{1,2})(?:\s+personas)?\s*[.!]?\s*$/i.exec(mensaje)
+  if (soloNumero && typeof ultimaRespuesta === 'string' && ultimaRespuesta.startsWith(PREGUNTA_PERSONAS)) {
+    return res.json({ respuesta: await dividirCuenta(mesa.id, Number(soloNumero[1])), platos: [], nota: null })
   }
 
   const motivo = limiteAlcanzado(mesa.id)
@@ -243,6 +258,19 @@ async function conversar(req, res) {
     salida.platos = salida.platos.filter((plato) => !yaPedidos.has(plato.id))
     // Si solo había repetidos, el texto del modelo hablaría de platos que ya no se muestran.
     if (antes > 0 && salida.platos.length === 0) salida.respuesta = 'Tu pedido ya se ve completo. Si quieres otra cosa, escríbeme.'
+  }
+
+  // Preguntas sobre la cuenta de la mesa: el modelo solo dijo de qué se trata; el texto, con montos y estados
+  // reales, lo escribe el servidor.
+  const { consulta, personas } = salida
+  delete salida.consulta
+  delete salida.personas
+  if (!completar && consulta) {
+    const texto =
+      consulta === 'cuenta' ? await responderCuenta(mesa.id)
+      : consulta === 'pedidos' ? await responderPedidos(mesa.id)
+      : await dividirCuenta(mesa.id, personas)
+    return res.json({ respuesta: texto, platos: [], nota: null })
   }
 
   // Las alergias no se dejan en manos del modelo. Si este mensaje las menciona, se reemplaza
