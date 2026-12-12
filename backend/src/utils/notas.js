@@ -162,4 +162,4 @@ function llevaAlguno(ingredientes, palabrasEvitadas) {
   return palabrasEvitadas.some((p) => suyas.some((s) => iguales(s, p)))
 }
 
-module.exports = { revisarNota, ingredientesEvitados, llevaAlguno, nombra, palabras, iguales, significativas }
+module.exports = { revisarNota, ingredientesEvitados, llevaAlguno, nombra, palabras, iguales, significativas, quitados }

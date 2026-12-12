@@ -13,6 +13,7 @@ const { platosEnCarta } = require('../utils/carta')
 const { conImagen } = require('../utils/imagenes')
 const { claveOpenRouter } = require('../utils/openrouter')
 const { revisarNota } = require('../utils/notas')
+const { revisarRelevancia } = require('../utils/relevanciaNota')
 
 // Límites para evitar abusos (por ejemplo, alguien que envía pedidos sin parar).
 const MAX_PLATOS_DISTINTOS = 20
@@ -99,6 +100,10 @@ async function crearPedido(req, res) {
   if (platos.length !== new Set(ids).size) {
     return res.status(409).json({ mensaje: 'Algún plato se agotó. Actualiza la carta e inténtalo de nuevo.' })
   }
+
+  // La nota tiene que tratar de la comida ("sin cebolla", "bien cocido"), no de cualquier cosa ("six seven").
+  const sinRelacion = await revisarRelevancia(nota, platos)
+  if (sinRelacion) return res.status(400).json({ mensaje: sinRelacion.mensaje })
 
   // Filtro de notas absurdas: la cocina no puede preparar "arroz chaufa sin arroz".
   const absurda = await revisarNota(nota, { pedido: platos })
