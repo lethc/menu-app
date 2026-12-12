@@ -38,11 +38,17 @@ export default function Login() {
   }
 
   return (
-    <div className="ingreso-personal">
-      <Marca />
-      <div className="card shadow-sm mt-4">
-        <div className="card-body p-4">
-          <h1 className="h4 mb-1">Ingreso del personal</h1>
+    <div className="ingreso">
+      {/* La foto es una de la carta inicial, que viene con la aplicación */}
+      <section className="ingreso-portada" style={{ backgroundImage: 'url(/api/publico/imagenes/carta-base/ceviche-clasico.webp)' }} aria-hidden="true">
+        <h2>Cada mesa, al punto.</h2>
+        <p>Los pedidos llegan de la mesa a la cocina, el mozo sabe a quién atender y la caja cierra sin sorpresas.</p>
+      </section>
+      <div className="ingreso-personal">
+      <Marca lema />
+      <div className="card mt-5">
+        <div className="card-body p-0">
+          <h1 className="h3 mb-1">Ingreso del personal</h1>
           <p className="text-muted mb-4">Mozos, cocina, caja y administración</p>
 
           {/* Formik: initialValues = valores iniciales, validationSchema = reglas, onSubmit = qué hacer al enviar */}
@@ -72,13 +78,14 @@ export default function Login() {
 
                 {error && <div className="alert alert-danger py-2">{error}</div>}
 
-                <button type="submit" className="btn btn-primary w-100" disabled={isSubmitting}>
+                <button type="submit" className="btn btn-primary btn-lg w-100 mt-2" disabled={isSubmitting}>
                   {isSubmitting ? 'Ingresando…' : 'Ingresar'}
                 </button>
               </Form>
             )}
           </Formik>
         </div>
+      </div>
       </div>
     </div>
   )

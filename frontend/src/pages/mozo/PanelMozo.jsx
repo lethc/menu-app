@@ -17,17 +17,18 @@ import api, { mensajeDeError } from '../../api'
 import ListaCuentas from '../../components/cuentas/ListaCuentas'
 import Llamadas from '../../components/mozo/Llamadas'
 import MesasDelPiso from '../../components/mozo/MesasDelPiso'
+import Indicadores from '../../components/Indicadores'
 import TarjetaPedido from '../../components/TarjetaPedido'
 import { useAuth } from '../../context/AuthContext'
 import useAccionesCuenta from '../../hooks/useAccionesCuenta'
 import useIntervalo from '../../hooks/useIntervalo'
 import { sonarAviso } from '../../sonido'
 
-// Título de sección con un contador.
-function Titulo({ texto, cantidad, color }) {
+// Título de sección con un contador. El contador se pinta solo si hay algo (tono: '', 'aji' o 'rocoto').
+function Titulo({ texto, cantidad, tono = '' }) {
   return (
-    <h2 className="h5 mt-4">
-      {texto} <span className={`badge text-bg-${color}`}>{cantidad}</span>
+    <h2 className="titulo-seccion">
+      {texto} <span className={`contador-seccion ${cantidad > 0 ? `activo ${tono}` : ''}`}>{cantidad}</span>
     </h2>
   )
 }
@@ -108,7 +109,20 @@ export default function PanelMozo() {
 
   return (
     <>
-      <h1 className="h3 mb-3">{empleado.Piso ? `Mis mesas · ${empleado.Piso.nombre}` : 'Los 3 pisos'}</h1>
+      <div className="titulo-pagina">
+        <div>
+          <h1>{empleado.Piso ? 'Mis mesas' : 'Los 3 pisos'}</h1>
+          <p>{empleado.Piso ? empleado.Piso.nombre : 'Vista de todos los pisos'} · se actualiza cada 3 segundos</p>
+        </div>
+      </div>
+      <Indicadores
+        items={[
+          { etiqueta: 'Por confirmar', valor: porConfirmar.length, icono: '📝', tono: 'aji' },
+          { etiqueta: 'Llamadas sin atender', valor: llamadas.filter((l) => l.estado === 'pendiente').length, icono: '🔔', tono: 'rocoto' },
+          { etiqueta: 'Listos para llevar', valor: paraLlevar.length, icono: '🍽️' },
+          { etiqueta: 'Pagos por confirmar', valor: cuentas.reduce((s, c) => s + c.pagosPorConfirmar.length, 0), icono: '💸', tono: 'aji' },
+        ]}
+      />
       {error && <div className="alert alert-warning py-2">{error}</div>}
       {aviso && (
         <div className="alert alert-warning alert-dismissible py-2">
@@ -120,11 +134,11 @@ export default function PanelMozo() {
       {/* 1. Por confirmar: solo se muestra si hay alguno */}
       {porConfirmar.length > 0 && (
         <>
-          <Titulo texto="Pedidos por confirmar" cantidad={porConfirmar.length} color="dark" />
+          <Titulo texto="Pedidos por confirmar" cantidad={porConfirmar.length} tono="aji" />
           <p className="small text-muted mb-2">
             Primer pedido de una mesa. Verifica que la mesa esté ocupada antes de aceptarlo.
           </p>
-          <div className="row row-cols-1 row-cols-md-2 g-3">
+          <div className="row row-cols-1 row-cols-md-2 row-cols-xxl-3 g-3">
             {porConfirmar.map((pedido) => (
               <div key={pedido.id} className="col">
                 <TarjetaPedido pedido={pedido}>
@@ -152,15 +166,15 @@ export default function PanelMozo() {
       )}
 
       {/* 2. Llamadas */}
-      <Titulo texto="Llamadas" cantidad={llamadas.length} color="primary" />
+      <Titulo texto="Llamadas" cantidad={llamadas.length} tono="rocoto" />
       <Llamadas llamadas={llamadas} empleadoId={empleado.id} onCambiar={cambiarLlamada} />
 
       {/* 3. Para llevar */}
-      <Titulo texto="Para llevar a la mesa" cantidad={paraLlevar.length} color="info" />
+      <Titulo texto="Para llevar a la mesa" cantidad={paraLlevar.length} />
       {paraLlevar.length === 0 ? (
-        <p className="text-muted">No hay platos listos por ahora.</p>
+        <p className="nada">No hay platos listos por ahora. Te avisaremos con un sonido.</p>
       ) : (
-        <div className="row row-cols-1 row-cols-md-2 g-3">
+        <div className="row row-cols-1 row-cols-md-2 row-cols-xxl-3 g-3">
           {paraLlevar.map((pedido) => (
             <div key={pedido.id} className="col">
               <TarjetaPedido pedido={pedido}>
@@ -181,7 +195,7 @@ export default function PanelMozo() {
       <Titulo
         texto="Cuentas"
         cantidad={cuentas.filter((c) => c.pagosPorConfirmar.length > 0).length}
-        color="warning"
+        tono="aji"
       />
       <ListaCuentas
         cuentas={cuentas}
@@ -190,11 +204,11 @@ export default function PanelMozo() {
       />
 
       {/* 5. En cocina */}
-      <Titulo texto="En cocina" cantidad={enCocina.length} color="secondary" />
+      <Titulo texto="En cocina" cantidad={enCocina.length} />
       {enCocina.length === 0 ? (
-        <p className="text-muted">No hay pedidos en preparación.</p>
+        <p className="nada">No hay pedidos en preparación.</p>
       ) : (
-        <div className="row row-cols-1 row-cols-md-2 g-3">
+        <div className="row row-cols-1 row-cols-md-2 row-cols-xxl-3 g-3">
           {enCocina.map((pedido) => (
             <div key={pedido.id} className="col">
               <TarjetaPedido pedido={pedido}>
@@ -214,7 +228,7 @@ export default function PanelMozo() {
       )}
 
       {/* 6. Mesas del piso */}
-      <h2 className="h5 mt-4">Mesas</h2>
+      <h2 className="titulo-seccion">Mesas</h2>
       <MesasDelPiso mesas={mesas} onAbrir={abrirMesa} />
     </>
   )

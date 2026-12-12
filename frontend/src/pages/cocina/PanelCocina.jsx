@@ -11,8 +11,10 @@
  */
 import { useRef, useState } from 'react'
 import api, { mensajeDeError } from '../../api'
+import Indicadores from '../../components/Indicadores'
 import TarjetaPedido from '../../components/TarjetaPedido'
 import useIntervalo from '../../hooks/useIntervalo'
+import { minutosDesde } from '../../estados'
 import { useAuth } from '../../context/AuthContext'
 import { sonarAviso } from '../../sonido'
 
@@ -80,10 +82,19 @@ export default function PanelCocina() {
 
   return (
     <>
-      <div className="d-flex justify-content-between align-items-center mb-3">
-        <h1 className="h3 mb-0">Pedidos en cocina</h1>
-        <span className="text-muted">{pedidos.length} por preparar</span>
+      <div className="titulo-pagina">
+        <div>
+          <h1>Pedidos en cocina</h1>
+          <p>Los más antiguos primero · se actualiza solo</p>
+        </div>
       </div>
+      <Indicadores
+        items={[
+          { etiqueta: 'Por empezar', valor: pedidos.filter((p) => p.estado === 'pendiente').length, icono: '🧾', tono: 'aji' },
+          { etiqueta: 'En preparación', valor: pedidos.filter((p) => p.estado === 'en_preparacion').length, icono: '🔥' },
+          { etiqueta: 'Esperan más de 20 min', valor: pedidos.filter((p) => minutosDesde(p.createdAt) >= 20).length, icono: '⏱️', tono: 'rocoto' },
+        ]}
+      />
       {error && <div className="alert alert-warning py-2">{error}</div>}
       {aviso && (
         <div className="alert alert-warning alert-dismissible py-2">
@@ -98,7 +109,10 @@ export default function PanelCocina() {
       )}
 
       {pedidos.length === 0 ? (
-        <p className="text-muted text-center py-5 fs-5">No hay pedidos pendientes. 👌</p>
+        <div className="vacio">
+          <span className="vacio-icono" aria-hidden="true">👌</span>
+          <p>No hay pedidos por preparar. Los nuevos aparecen aquí solos.</p>
+        </div>
       ) : (
         <div className="row row-cols-1 row-cols-md-2 row-cols-xl-3 g-3">
           {pedidos.map((pedido) => (

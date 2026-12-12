@@ -9,10 +9,11 @@
  */
 import { ESTADOS_PEDIDO, minutosDesde } from '../estados'
 
-function colorPorEspera(minutos) {
-  if (minutos < 10) return 'success'
-  if (minutos < 20) return 'warning'
-  return 'danger'
+// Cuánto lleva esperando: hasta 10 min va bien, hasta 20 pide atención, más es urgente.
+function esperaDe(minutos) {
+  if (minutos < 10) return 'bien'
+  if (minutos < 20) return 'atencion'
+  return 'urgente'
 }
 
 export default function TarjetaPedido({ pedido, yoId, children }) {
@@ -21,41 +22,45 @@ export default function TarjetaPedido({ pedido, yoId, children }) {
   const estado = ESTADOS_PEDIDO[pedido.estado]
 
   return (
-    <div className={`card h-100 border-${colorPorEspera(minutos)} border-3`}>
-      <div className="card-header d-flex justify-content-between align-items-center">
+    <article className={`ticket espera-${esperaDe(minutos)}`}>
+      <header className="ticket-cabecera">
         <div>
-          <span className="fs-5 fw-bold">Mesa {Mesa.numero}</span>
-          <small className="text-muted ms-2">{Mesa.Piso.nombre}</small>
+          <div className="ticket-mesa">Mesa {Mesa.numero}</div>
+          <div className="ticket-piso">{Mesa.Piso.nombre}</div>
         </div>
-        <span className={`badge text-bg-${colorPorEspera(minutos)}`}>{minutos} min</span>
-      </div>
-      <ul className="list-group list-group-flush">
+        <span className="ticket-tiempo" title="Tiempo desde que se hizo el pedido">
+          {minutos} min
+        </span>
+      </header>
+      <ul className="ticket-platos">
         {pedido.detalles.map((d) => (
-          <li key={d.id} className="list-group-item fs-5">
-            <strong>{d.cantidad} ×</strong> {d.Plato.nombre}
+          <li key={d.id}>
+            <span className="ticket-cantidad">{d.cantidad}</span>
+            {d.Plato.nombre}
           </li>
         ))}
       </ul>
-      {pedido.nota && <div className="alert alert-warning m-2 py-1 mb-0">✎ {pedido.nota}</div>}
-      <div className="card-body d-flex flex-column gap-2 justify-content-end">
-        <span className={`badge text-bg-${estado.color} align-self-start`}>{estado.texto}</span>
-        {pedido.cocinero && (pedido.estado === 'en_preparacion' || pedido.estado === 'listo') && (
-          <div className="small">
-            {pedido.cocinero.id === yoId ? (
-              <>
-                {pedido.estado === 'listo' ? 'Lo preparaste' : 'Lo preparas'} <strong>tú</strong>
-              </>
-            ) : (
-              <>
-                {pedido.estado === 'listo' ? 'Lo preparó' : 'Lo prepara'} <strong>{pedido.cocinero.etiqueta}</strong> ·{' '}
-                {pedido.cocinero.nombre.split(' ')[0]}
-              </>
-            )}
-          </div>
-        )}
-        {/* Aquí se dibujan los botones que manda cada pantalla (Empezar, Listo, Entregado…) */}
+      {pedido.nota && <div className="ticket-nota">✎ {pedido.nota}</div>}
+      <div className="ticket-pie">
+        <div className="d-flex flex-wrap align-items-center gap-2">
+          <span className={`badge text-bg-${estado.color}`}>{estado.texto}</span>
+          {pedido.cocinero && (pedido.estado === 'en_preparacion' || pedido.estado === 'listo') && (
+            <span className="small text-muted">
+              {pedido.cocinero.id === yoId ? (
+                <>
+                  {pedido.estado === 'listo' ? 'Lo preparaste' : 'Lo preparas'} <strong>tú</strong>
+                </>
+              ) : (
+                <>
+                  {pedido.estado === 'listo' ? 'Lo preparó' : 'Lo prepara'} <strong>{pedido.cocinero.etiqueta}</strong> ·{' '}
+                  {pedido.cocinero.nombre.split(' ')[0]}
+                </>
+              )}
+            </span>
+          )}
+        </div>
         {children}
       </div>
-    </div>
+    </article>
   )
 }

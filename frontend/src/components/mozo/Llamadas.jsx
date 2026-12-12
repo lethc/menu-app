@@ -11,28 +11,28 @@ import { MOTIVOS_LLAMADA, minutosDesde } from '../../estados'
 const MINUTOS_ALERTA = 3
 
 export default function Llamadas({ llamadas, empleadoId, onCambiar }) {
-  if (llamadas.length === 0) return <p className="text-muted">No hay llamadas.</p>
+  if (llamadas.length === 0) return <p className="nada">Nadie está llamando ahora.</p>
 
   return (
-    <ul className="list-group mb-2">
+    <div className="mb-2">
       {llamadas.map((llamada) => {
         const minutos = minutosDesde(llamada.createdAt)
         const atrasada = llamada.estado === 'pendiente' && minutos >= MINUTOS_ALERTA
         const voyYo = llamada.atendidaPor?.id === empleadoId // para mostrar "va tú" en vez de su nombre
 
         return (
-          <li
-            key={llamada.id}
-            className={`list-group-item d-flex justify-content-between align-items-center ${atrasada ? 'list-group-item-danger' : ''}`}
-          >
-            <div>
-              <div className="fw-semibold">
-                Mesa {llamada.Mesa.numero} · {MOTIVOS_LLAMADA[llamada.motivo]}
+          <div key={llamada.id} className={`llamada ${atrasada ? 'atrasada' : ''}`}>
+            <div className="d-flex align-items-center gap-3">
+              <span className="llamada-icono" aria-hidden="true">{llamada.motivo === 'cuenta' ? '🧾' : '🔔'}</span>
+              <div>
+                <div className="fw-bold">
+                  Mesa {llamada.Mesa.numero} · {MOTIVOS_LLAMADA[llamada.motivo]}
+                </div>
+                <small className="text-muted">
+                  {llamada.Mesa.Piso.nombre} · hace {minutos} min
+                  {llamada.atendidaPor && ` · va ${voyYo ? 'tú' : llamada.atendidaPor.nombre}`}
+                </small>
               </div>
-              <small className="text-muted">
-                {llamada.Mesa.Piso.nombre} · hace {minutos} min
-                {llamada.atendidaPor && ` · va ${voyYo ? 'tú' : llamada.atendidaPor.nombre}`}
-              </small>
             </div>
 
             {llamada.estado === 'pendiente' ? (
@@ -40,13 +40,13 @@ export default function Llamadas({ llamadas, empleadoId, onCambiar }) {
                 Voy
               </button>
             ) : (
-              <button type="button" className="btn btn-success" onClick={() => onCambiar(llamada, 'atendida')}>
+              <button type="button" className="btn btn-outline-success" onClick={() => onCambiar(llamada, 'atendida')}>
                 Atendida
               </button>
             )}
-          </li>
+          </div>
         )
       })}
-    </ul>
+    </div>
   )
 }

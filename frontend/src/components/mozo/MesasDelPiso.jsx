@@ -8,32 +8,25 @@
  */
 export default function MesasDelPiso({ mesas, onAbrir }) {
   return (
-    <div className="d-flex flex-wrap gap-2">
+    <div className="mesas">
       {mesas.map((mesa) => {
         const cuenta = mesa.Cuentas[0] // como máximo hay una cuenta abierta por mesa
-        let color = 'secondary'
+        let clase = ''
         let texto = 'Libre'
         if (cuenta) {
-          color = cuenta.verificada ? 'success' : 'warning'
+          clase = cuenta.verificada ? 'ocupada' : 'sin-verificar'
           texto = cuenta.verificada ? 'Ocupada' : 'Sin verificar'
         }
 
         return (
-          <div key={mesa.id} className={`card border-${color} text-center`} style={{ width: 104 }}>
-            <div className="card-body p-2">
-              <div className="fw-bold">Mesa {mesa.numero}</div>
-              <span className={`badge text-bg-${color}`}>{texto}</span>
-              {/* "Abrir" aparece en mesas libres y en las que nadie verificó todavía */}
-              {(!cuenta || !cuenta.verificada) && (
-                <button
-                  type="button"
-                  className="btn btn-sm btn-outline-success w-100 mt-2"
-                  onClick={() => onAbrir(mesa)}
-                >
-                  Abrir
-                </button>
-              )}
-            </div>
+          <div key={mesa.id} className={`mesa ${clase}`}>
+            <div className="mesa-numero">Mesa {mesa.numero}</div>
+            <div className="mesa-estado">{texto}</div>
+            {(!cuenta || !cuenta.verificada) && (
+              <button type="button" className="btn btn-sm btn-outline-success w-100" onClick={() => onAbrir(mesa)}>
+                Abrir
+              </button>
+            )}
           </div>
         )
       })}

@@ -9,6 +9,7 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { BrowserRouter } from 'react-router-dom'
 import 'bootstrap/dist/css/bootstrap.min.css'
+import '@fontsource-variable/plus-jakarta-sans' // tipografía de la app (se sirve desde el propio proyecto)
 import './tema.css'
 import App from './App.jsx'
 import { AuthProvider } from './context/AuthContext.jsx'

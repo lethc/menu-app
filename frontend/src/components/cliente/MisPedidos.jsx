@@ -9,6 +9,27 @@ import api, { mensajeDeError, soles } from '../../api'
 import { ESTADOS_PEDIDO, hora } from '../../estados'
 import useIntervalo from '../../hooks/useIntervalo'
 
+// Pasos que recorre un pedido. "Esperando al mozo" solo aparece en el primer pedido de la mesa.
+const PASOS = [
+  { estados: ['por_confirmar', 'pendiente'], texto: 'Recibido' },
+  { estados: ['en_preparacion'], texto: 'Preparando' },
+  { estados: ['listo'], texto: 'Listo' },
+  { estados: ['entregado'], texto: 'En tu mesa' },
+]
+
+function Progreso({ estado }) {
+  const actual = PASOS.findIndex((p) => p.estados.includes(estado))
+  return (
+    <ol className="progreso" aria-label="Avance del pedido">
+      {PASOS.map((paso, i) => (
+        <li key={paso.texto} className={i < actual ? 'hecho' : i === actual ? 'actual' : ''} aria-current={i === actual ? 'step' : undefined}>
+          {paso.texto}
+        </li>
+      ))}
+    </ol>
+  )
+}
+
 export default function MisPedidos({ token }) {
   const [datos, setDatos] = useState(null)
   const [error, setError] = useState('')
@@ -27,7 +48,12 @@ export default function MisPedidos({ token }) {
 
   if (!datos) return <p className="text-muted">{error || 'Cargando tus pedidos…'}</p>
   if (datos.pedidos.length === 0) {
-    return <p className="text-muted text-center py-5">Todavía no has hecho ningún pedido.</p>
+    return (
+      <div className="vacio">
+        <span className="vacio-icono" aria-hidden="true">🕒</span>
+        <p>Aquí verás cómo avanza tu pedido cuando lo envíes a la cocina.</p>
+      </div>
+    )
   }
 
   return (
@@ -42,6 +68,7 @@ export default function MisPedidos({ token }) {
               <small className="text-muted">Pedido de las {hora(pedido.createdAt)}</small>
               <span className={`badge text-bg-${estado.color}`}>{estado.texto}</span>
             </div>
+            {pedido.estado !== 'cancelado' && <Progreso estado={pedido.estado} />}
             <ul className="list-group list-group-flush">
               {pedido.detalles.map((d) => (
                 <li key={d.id} className="list-group-item d-flex justify-content-between">
@@ -57,7 +84,7 @@ export default function MisPedidos({ token }) {
         )
       })}
 
-      <div className="d-flex justify-content-between fs-5 fw-bold border-top pt-3">
+      <div className="d-flex justify-content-between fs-5 fw-bold pt-2">
         <span>Total consumido</span>
         <span>{soles(datos.total)}</span>
       </div>

@@ -10,6 +10,7 @@
  */
 import { useEffect, useState } from 'react'
 import api, { mensajeDeError, soles } from '../../api'
+import Indicadores from '../../components/Indicadores'
 import AsistenteAdministrativo from '../../components/reportes/AsistenteAdministrativo'
 import BarrasVentas from '../../components/reportes/BarrasVentas'
 import TablaPisos from '../../components/reportes/TablaPisos'
@@ -132,7 +133,7 @@ export default function Reportes() {
       {reporte && (
         <>
           {/* Resumen en palabras */}
-          <div className="alert alert-light border">
+          <div className="conclusiones">
             <ul className="mb-0 ps-3">
               {conclusiones(reporte).map((frase) => (
                 <li key={frase}>{frase}</li>
@@ -141,23 +142,14 @@ export default function Reportes() {
           </div>
 
           {/* Tarjetas con los números principales */}
-          <div className="row g-3 mb-4">
-            {[
-              ['Ventas', soles(reporte.total.ventas), ''],
-              ['Perdido por fugas', soles(reporte.total.perdido), reporte.total.perdido > 0 ? 'text-danger' : ''],
-              ['Mesas atendidas', reporte.total.cuentasAtendidas, ''],
-              ['Ticket promedio', reporte.total.ticketPromedio === null ? '—' : soles(reporte.total.ticketPromedio), ''],
-            ].map(([titulo, valor, clase]) => (
-              <div key={titulo} className="col-6 col-md-3">
-                <div className="card text-center h-100">
-                  <div className="card-body py-2">
-                    <div className="small text-muted">{titulo}</div>
-                    <div className={`fs-4 fw-bold ${clase}`}>{valor}</div>
-                  </div>
-                </div>
-              </div>
-            ))}
-          </div>
+          <Indicadores
+            items={[
+              { etiqueta: 'Ventas', valor: soles(reporte.total.ventas), icono: '💰' },
+              { etiqueta: 'Perdido por fugas', valor: soles(reporte.total.perdido), icono: '🏃', tono: reporte.total.perdido > 0 ? 'rocoto' : '' },
+              { etiqueta: 'Mesas atendidas', valor: reporte.total.cuentasAtendidas, icono: '🍽️' },
+              { etiqueta: 'Ticket promedio', valor: reporte.total.ticketPromedio === null ? '—' : soles(reporte.total.ticketPromedio), icono: '🧾', tono: 'aji' },
+            ]}
+          />
 
           <section className="card mb-4">
             <div className="card-body">

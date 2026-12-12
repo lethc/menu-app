@@ -51,47 +51,46 @@ export default function LlamarMozo({ token }) {
     // y en lugar de dar error devuelve undefined.
     const mozo = llamada.atendidaPor?.nombre.split(' ')[0]
     return (
-      <div className={`alert ${llamada.estado === 'en_camino' ? 'alert-success' : 'alert-info'} py-2 mb-3`}>
-        <strong>{motivo}.</strong>{' '}
-        {llamada.estado === 'en_camino' ? `${mozo} va en camino.` : 'Avisamos al mozo de tu piso…'}
-        {/* Si llamó por atención y ahora quiere pagar, puede cambiar el motivo */}
-        {llamada.motivo !== 'cuenta' && !motivoSinCuenta && (
-          <button type="button" className="btn btn-link btn-sm p-0 ms-2" onClick={() => llamar('cuenta')}>
-            Pedir la cuenta
-          </button>
-        )}
+      <div className={`aviso-mesa ${llamada.estado === 'en_camino' ? '' : 'esperando'}`} role="status">
+        <span aria-hidden="true">{llamada.estado === 'en_camino' ? '🏃' : '🔔'}</span>
+        <div>
+          <strong>{motivo}.</strong>{' '}
+          {llamada.estado === 'en_camino' ? `${mozo} va en camino.` : 'Avisamos al mozo de tu piso…'}
+          {llamada.motivo !== 'cuenta' && !motivoSinCuenta && (
+            <button type="button" className="btn btn-link btn-sm p-0 ms-2 align-baseline" onClick={() => llamar('cuenta')}>
+              Pedir la cuenta
+            </button>
+          )}
+        </div>
       </div>
     )
   }
 
   // No hay llamada activa: se muestran los botones.
   return (
-    <div className="mb-3">
-      <div className="d-flex gap-2">
-        <button
-          type="button"
-          className="btn btn-outline-dark flex-fill"
-          disabled={enviando}
-          onClick={() => llamar('atencion')}
-        >
-          🔔 Llamar al mozo
+    <div>
+      <div className="acciones-mesa">
+        <button type="button" className="accion-mesa" disabled={enviando} onClick={() => llamar('atencion')}>
+          <span className="accion-icono" aria-hidden="true">🔔</span>
+          Llamar al mozo
         </button>
         <button
           type="button"
-          className="btn btn-outline-dark flex-fill"
+          className="accion-mesa"
           disabled={enviando || Boolean(motivoSinCuenta)}
           aria-describedby={motivoSinCuenta ? 'motivo-sin-cuenta' : undefined}
           onClick={() => llamar('cuenta')}
         >
-          🧾 Pedir la cuenta
+          <span className="accion-icono" aria-hidden="true">🧾</span>
+          Pedir la cuenta
         </button>
       </div>
       {motivoSinCuenta && (
-        <div id="motivo-sin-cuenta" className="text-muted small mt-1">
+        <div id="motivo-sin-cuenta" className="text-muted small mt-2">
           {motivoSinCuenta}
         </div>
       )}
-      {error && <div className="text-danger small mt-1">{error}</div>}
+      {error && <div className="text-danger small mt-2">{error}</div>}
     </div>
   )
 }

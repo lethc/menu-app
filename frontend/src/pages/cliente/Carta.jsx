@@ -49,6 +49,7 @@ export default function Carta() {
   const [fichaId, setFichaId] = useState(null) // plato abierto en grande (null = ninguno)
   const [chatAbierto, setChatAbierto] = useState(false)
   const [completarAlAbrir, setCompletarAlAbrir] = useState(false) // el chat se abrió desde el resumen del pedido
+  const [categoria, setCategoria] = useState(null) // categoría elegida en la carta (null = todas)
 
   // Carga la carta al abrir la página.
   function cargarCarta() {
@@ -72,8 +73,8 @@ export default function Carta() {
   }, [nota, token])
 
   // Mientras no hay datos se muestra un mensaje; así evitamos leer datos.mesa cuando aún es null.
-  if (error) return <div className="container mt-5 alert alert-warning">{error}</div>
-  if (!datos) return <div className="container mt-5 text-muted">Cargando carta…</div>
+  if (error) return <div className="carta-cliente"><div className="alert alert-warning mt-5">{error}</div></div>
+  if (!datos) return <div className="carta-cliente text-muted pt-5">Cargando la carta…</div>
 
   // Cambia la cantidad de un plato. Con 0 se quita del carrito.
   function cambiarCantidad(platoId, cantidad) {
@@ -147,39 +148,30 @@ export default function Carta() {
     porCategoria[plato.categoria] ??= []
     porCategoria[plato.categoria].push(plato)
   }
+  // Foto de la portada: el lomo saltado si está en la carta; si no, el primer fondo con foto.
+  const destacado =
+    datos.platos.find((p) => p.imagen && /lomo saltado/i.test(p.nombre)) ||
+    datos.platos.find((p) => p.imagen && /fondo/i.test(p.categoria)) ||
+    datos.platos.find((p) => p.imagen)
+  const hora = new Date().getHours()
+  const saludo = hora < 12 ? 'Buenos días' : hora < 19 ? 'Buenas tardes' : 'Buenas noches'
+  const secciones = Object.entries(porCategoria).filter(([nombre]) => !categoria || nombre === categoria)
+
+  function irA(nuevaVista) {
+    setVista(nuevaVista)
+    setAviso('')
+    window.scrollTo({ top: 0 })
+  }
 
   return (
-    <div className="container carta-cliente">
-      <Marca />
-      <header className="mb-3">
-        <h1 className="h3 mb-0">Mesa {datos.mesa.numero}</h1>
-        <small className="text-muted">{datos.mesa.Piso.nombre}</small>
+    <div className="carta-cliente">
+      <header className="carta-arriba">
+        <Marca />
+        <div className="chip-mesa">
+          <strong>Mesa {datos.mesa.numero}</strong>
+          <span>{datos.mesa.Piso.nombre}</span>
+        </div>
       </header>
-
-      <LlamarMozo token={token} />
-
-      {/* Pestañas para cambiar de vista */}
-      <ul className="nav nav-pills nav-fill mb-4">
-        {[
-          ['carta', 'Carta'],
-          ['carrito', `Pedido${unidades ? ` (${unidades})` : ''}`],
-          ['pedidos', 'Estado'],
-          ['cuenta', 'Cuenta'],
-        ].map(([clave, texto]) => (
-          <li key={clave} className="nav-item">
-            <button
-              type="button"
-              className={`nav-link w-100 ${vista === clave ? 'active' : ''}`}
-              onClick={() => {
-                setVista(clave)
-                setAviso('')
-              }}
-            >
-              {texto}
-            </button>
-          </li>
-        ))}
-      </ul>
 
       {aviso && (
         <div className={`alert ${aviso.startsWith('¡Listo!') ? 'alert-success' : 'alert-danger'} py-2`}>
@@ -187,52 +179,115 @@ export default function Carta() {
         </div>
       )}
 
-      {/* Renderizado condicional: según "vista" se muestra una sola de las tres secciones */}
-      {vista === 'carta' &&
-        Object.entries(porCategoria).map(([categoria, platos]) => (
-          <section key={categoria} className="mb-4">
-            <h2 className="h5 border-bottom pb-2">{categoria}</h2>
-            <ul className="list-group">
-              {platos.map((plato) => (
-                <li key={plato.id} className="list-group-item d-flex justify-content-between align-items-center">
-                  <button type="button" className="plato-abrir me-3" onClick={() => setFichaId(plato.id)}>
-                    {plato.imagen && <img src={plato.imagen} alt="" loading="lazy" />}
-                    <span>
-                      <span className="fw-semibold d-block">{plato.nombre}</span>
-                      {plato.descripcion && <small className="text-muted d-block">{plato.descripcion}</small>}
-                      <span className="fw-semibold">{soles(plato.precio)}</span>
-                    </span>
-                  </button>
-                  <ControlCantidad
-                    cantidad={carrito[plato.id] || 0}
-                    onCambiar={(c) => cambiarCantidad(plato.id, c)}
-                  />
-                </li>
-              ))}
-            </ul>
+      {vista === 'carta' && (
+        <>
+          <section
+            className="portada"
+            style={destacado ? { backgroundImage: `url(${destacado.imagen})` } : undefined}
+            aria-label="Bienvenida"
+          >
+            <p className="mb-1">{saludo}</p>
+            <h1>¿Qué se te antoja hoy?</h1>
+            <p>Elige tus platos, envíalos a la cocina y sigue tu pedido desde aquí.</p>
+            {destacado && (
+              <button type="button" className="btn btn-sm" onClick={() => setFichaId(destacado.id)}>
+                Ver {destacado.nombre}
+              </button>
+            )}
           </section>
-        ))}
 
-      {vista === 'carrito' && (
-        <Carrito
-          lineas={lineas}
-          nota={nota}
-          onNota={setNota}
-          onCambiar={cambiarCantidad}
-          onEnviar={enviarPedido}
-          onVolver={() => setVista('carta')}
-          // El botón solo aparece si el asistente está activo y al pedido le falta bebida o postre.
-          onCompletar={
-            datos.asistente && lineas.length > 0 && !lineas.some((l) => esBebidaOPostre(l.plato))
-              ? () => abrirChat(true)
-              : undefined
-          }
-        />
+          <LlamarMozo token={token} />
+
+          {/* Categorías: cada una con la foto de uno de sus platos */}
+          <nav className="categorias" aria-label="Categorías de la carta">
+            <button type="button" className="categoria" aria-pressed={!categoria} onClick={() => setCategoria(null)}>
+              <span className="categoria-todo" aria-hidden="true">🍽️</span>
+              Todo
+            </button>
+            {Object.entries(porCategoria).map(([nombre, platos]) => {
+              const foto = platos.find((p) => p.imagen)?.imagen
+              return (
+                <button
+                  key={nombre}
+                  type="button"
+                  className="categoria"
+                  aria-pressed={categoria === nombre}
+                  onClick={() => setCategoria(categoria === nombre ? null : nombre)}
+                >
+                  {foto ? <img src={foto} alt="" loading="lazy" /> : <span className="categoria-todo" aria-hidden="true">🍴</span>}
+                  {nombre}
+                </button>
+              )
+            })}
+          </nav>
+
+          {secciones.map(([nombre, platos]) => (
+            <section key={nombre} className="seccion-carta">
+              <h2>
+                {nombre} <small>{platos.length} platos</small>
+              </h2>
+              <ul className="platos">
+                {platos.map((plato) => (
+                  <li key={plato.id} className={`plato ${carrito[plato.id] ? 'en-pedido' : ''}`}>
+                    <button type="button" className="plato-foto" onClick={() => setFichaId(plato.id)} aria-label={`Ver ${plato.nombre}`} tabIndex={-1}>
+                      {plato.imagen && <img src={plato.imagen} alt="" loading="lazy" />}
+                    </button>
+                    <div className="plato-cuerpo">
+                      <button type="button" className="plato-nombre" onClick={() => setFichaId(plato.id)}>
+                        {plato.nombre}
+                      </button>
+                      {plato.descripcion && <p className="plato-descripcion">{plato.descripcion}</p>}
+                      <div className="plato-pie">
+                        <span className="plato-precio">{soles(plato.precio)}</span>
+                        <ControlCantidad
+                          cantidad={carrito[plato.id] || 0}
+                          nombre={plato.nombre}
+                          onCambiar={(c) => cambiarCantidad(plato.id, c)}
+                        />
+                      </div>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ))}
+        </>
       )}
 
-      {vista === 'pedidos' && <MisPedidos token={token} />}
+      {vista === 'carrito' && (
+        <>
+          <h1 className="titulo-vista">Tu pedido</h1>
+          <Carrito
+            lineas={lineas}
+            nota={nota}
+            onNota={setNota}
+            onCambiar={cambiarCantidad}
+            onEnviar={enviarPedido}
+            onVolver={() => irA('carta')}
+            // El botón solo aparece si el asistente está activo y al pedido le falta bebida o postre.
+            onCompletar={
+              datos.asistente && lineas.length > 0 && !lineas.some((l) => esBebidaOPostre(l.plato))
+                ? () => abrirChat(true)
+                : undefined
+            }
+          />
+        </>
+      )}
 
-      {vista === 'cuenta' && <MiCuenta token={token} />}
+      {vista === 'pedidos' && (
+        <>
+          <h1 className="titulo-vista">Estado de tus pedidos</h1>
+          <MisPedidos token={token} />
+        </>
+      )}
+
+      {vista === 'cuenta' && (
+        <>
+          <h1 className="titulo-vista">Tu cuenta</h1>
+          <div className="mb-3"><LlamarMozo token={token} /></div>
+          <MiCuenta token={token} />
+        </>
+      )}
 
       {datos.asistente && vista === 'carta' && !chatAbierto && !ficha && (
         <button type="button" className={`boton-asistente ${unidades ? 'sobre-barra' : ''}`} onClick={() => abrirChat()}>
@@ -253,7 +308,7 @@ export default function Carta() {
           total={total}
           onVerPedido={() => {
             setChatAbierto(false)
-            setVista('carrito')
+            irA('carrito')
           }}
           onCerrar={() => setChatAbierto(false)}
         />
@@ -269,16 +324,43 @@ export default function Carta() {
         />
       )}
 
-      {/* Barra fija abajo: aparece en la carta cuando hay algo en el carrito */}
+      {/* Aparece en la carta cuando hay algo en el pedido */}
       {vista === 'carta' && unidades > 0 && (
-        <div className="fixed-bottom p-3 bg-white border-top shadow">
-          <div className="container" style={{ maxWidth: 640 }}>
-            <button type="button" className="btn btn-success btn-lg w-100" onClick={() => setVista('carrito')}>
-              Ver mi pedido ({unidades}) · {soles(total)}
-            </button>
-          </div>
-        </div>
+        <button type="button" className="ver-pedido" onClick={() => irA('carrito')}>
+          <span>
+            <span className="contador">{unidades}</span>
+            Ver mi pedido
+          </span>
+          <span>{soles(total)}</span>
+        </button>
       )}
+
+      {/* Pestañas de la mesa, fijas abajo como en una app */}
+      <nav className="barra-mesa" aria-label="Secciones de tu mesa">
+        {PESTANAS.map(({ clave, texto, icono }) => (
+          <button
+            key={clave}
+            type="button"
+            className="pestana"
+            aria-current={vista === clave ? 'page' : undefined}
+            onClick={() => irA(clave)}
+          >
+            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+              <path d={icono} />
+            </svg>
+            {texto}
+            {clave === 'carrito' && unidades > 0 && <span className="burbuja-contador">{unidades}</span>}
+          </button>
+        ))}
+      </nav>
     </div>
   )
 }
+
+// Pestañas de la barra inferior con su icono (trazos SVG de 24 × 24).
+const PESTANAS = [
+  { clave: 'carta', texto: 'Carta', icono: 'M12 6Q8 3 3 4.5v14q5-1.5 9 1.5 4-3 9-1.5v-14Q16 3 12 6z M12 6v14' },
+  { clave: 'carrito', texto: 'Pedido', icono: 'M5 8h14l-1.2 11.2a2 2 0 0 1-2 1.8H8.2a2 2 0 0 1-2-1.8z M9 8V6a3 3 0 0 1 6 0v2' },
+  { clave: 'pedidos', texto: 'Estado', icono: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z M12 7v5l3 2' },
+  { clave: 'cuenta', texto: 'Cuenta', icono: 'M6 3h12v18l-3-2-3 2-3-2-3 2z M9 8h6 M9 12h6 M9 16h3' },
+]

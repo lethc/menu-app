@@ -16,10 +16,10 @@ import useIntervalo from '../../hooks/useIntervalo'
 import TuComprobante from './TuComprobante'
 
 const MEDIOS = [
-  { clave: 'yape', texto: 'Yape' },
-  { clave: 'plin', texto: 'Plin' },
-  { clave: 'efectivo', texto: 'Efectivo' },
-  { clave: 'tarjeta', texto: 'Tarjeta' },
+  { clave: 'yape', texto: 'Yape', detalle: 'Desde tu celular', icono: '📱' },
+  { clave: 'plin', texto: 'Plin', detalle: 'Desde tu celular', icono: '📲' },
+  { clave: 'efectivo', texto: 'Efectivo', detalle: 'El mozo te cobra', icono: '💵' },
+  { clave: 'tarjeta', texto: 'Tarjeta', detalle: 'El mozo trae el POS', icono: '💳' },
 ]
 const ESTADO_PAGO = {
   pendiente: { texto: 'Por confirmar', color: 'warning' },
@@ -58,8 +58,9 @@ export default function MiCuenta({ token }) {
     // Si ya pagó antes desde este celular, puede volver a ver su comprobante con el enlace privado.
     const ultimo = localStorage.getItem(claveCodigo)
     return (
-      <div className="text-center py-5">
-        <p className="text-muted">Todavía no tienes consumo.</p>
+      <div className="vacio">
+        <span className="vacio-icono" aria-hidden="true">🧾</span>
+        <p>Cuando la cocina reciba tu pedido, aquí verás lo que llevas consumido y podrás pagar.</p>
         {ultimo && <a href={`/comprobante/${ultimo}`}>Ver mi último comprobante</a>}
       </div>
     )
@@ -148,18 +149,13 @@ export default function MiCuenta({ token }) {
         <div className="card">
           <div className="card-body">
             <h2 className="h6">¿Cuánto vas a pagar?</h2>
-            <div className="btn-group w-100 mb-2" role="group">
+            <div className="segmentos mb-3" role="group" aria-label="Cuánto vas a pagar">
               {[
                 ['todo', 'Todo'],
                 ['dividir', 'Dividir'],
                 ['otro', 'Otro monto'],
               ].map(([clave, texto]) => (
-                <button
-                  key={clave}
-                  type="button"
-                  className={`btn ${modo === clave ? 'btn-dark' : 'btn-outline-dark'}`}
-                  onClick={() => setModo(clave)}
-                >
+                <button key={clave} type="button" aria-pressed={modo === clave} onClick={() => setModo(clave)}>
                   {texto}
                 </button>
               ))}
@@ -193,18 +189,20 @@ export default function MiCuenta({ token }) {
                 onChange={(e) => setOtroMonto(e.target.value)}
               />
             )}
-            <p className="fs-5 fw-bold mb-3">A pagar: {soles(monto)}</p>
+            <div className="a-pagar">
+              <span>A pagar</span>
+              <strong>{soles(monto)}</strong>
+            </div>
 
             <h2 className="h6">¿Cómo vas a pagar?</h2>
-            <div className="d-grid gap-2 mb-3" style={{ gridTemplateColumns: '1fr 1fr' }}>
-              {MEDIOS.map(({ clave, texto }) => (
-                <button
-                  key={clave}
-                  type="button"
-                  className={`btn ${medio === clave ? 'btn-primary' : 'btn-outline-primary'}`}
-                  onClick={() => setMedio(clave)}
-                >
-                  {texto}
+            <div className="medios-pago mb-3">
+              {MEDIOS.map(({ clave, texto, detalle, icono }) => (
+                <button key={clave} type="button" className="medio-pago" aria-pressed={medio === clave} onClick={() => setMedio(clave)}>
+                  <span className="medio-icono" aria-hidden="true">{icono}</span>
+                  <span>
+                    <strong>{texto}</strong>
+                    <small>{detalle}</small>
+                  </span>
                 </button>
               ))}
             </div>

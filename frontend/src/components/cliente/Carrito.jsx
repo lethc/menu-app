@@ -32,8 +32,9 @@ export default function Carrito({ lineas, nota, onNota, onCambiar, onEnviar, onV
 
   if (lineas.length === 0) {
     return (
-      <div className="text-center text-muted py-5">
-        <p>Tu pedido está vacío.</p>
+      <div className="vacio">
+        <span className="vacio-icono" aria-hidden="true">🛍️</span>
+        <p>Todavía no elegiste platos.</p>
         <button type="button" className="btn btn-primary" onClick={onVolver}>
           Ver la carta
         </button>
@@ -43,18 +44,20 @@ export default function Carrito({ lineas, nota, onNota, onCambiar, onEnviar, onV
 
   return (
     <>
-      <h2 className="h5 mb-3">Tu pedido</h2>
       <ul className="list-group mb-3">
         {lineas.map(({ plato, cantidad }) => (
-          <li key={plato.id} className="list-group-item d-flex justify-content-between align-items-center">
-            <div>
-              <div className="fw-semibold">{plato.nombre}</div>
-              <small className="text-muted">{soles(plato.precio * cantidad)}</small>
+          <li key={plato.id} className="list-group-item d-flex justify-content-between align-items-center gap-2">
+            <div className="plato-abrir">
+              {plato.imagen && <img src={plato.imagen} alt="" />}
+              <div>
+                <div className="fw-bold">{plato.nombre}</div>
+                <small className="text-muted">{soles(plato.precio * cantidad)}</small>
+              </div>
             </div>
-            <ControlCantidad cantidad={cantidad} onCambiar={(c) => onCambiar(plato.id, c)} />
+            <ControlCantidad cantidad={cantidad} nombre={plato.nombre} onCambiar={(c) => onCambiar(plato.id, c)} />
           </li>
         ))}
-        <li className="list-group-item d-flex justify-content-between fw-bold">
+        <li className="list-group-item d-flex justify-content-between fw-bold fs-5">
           <span>Total</span>
           <span>{soles(total)}</span>
         </li>

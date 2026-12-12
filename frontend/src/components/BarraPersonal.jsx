@@ -26,34 +26,62 @@ export default function BarraPersonal() {
     navigate('/login')
   }
 
-  return (
-    <div className={empleado.rol === 'admin' ? 'personal con-menu' : 'personal'}>
-      <header className="cabecera-personal">
-        <Marca />
-        <div className="sesion-personal">
+  const esAdmin = empleado.rol === 'admin'
+  // Iniciales para el avatar: "Rosa Quispe" → "RQ"
+  const iniciales = empleado.nombre.split(' ').slice(0, 2).map((p) => p[0]).join('').toUpperCase()
+  const fecha = new Date().toLocaleDateString('es-PE', { weekday: 'long', day: 'numeric', month: 'long' })
+  const usuario = (
+    <div className="sesion-personal">
+      <div className="usuario-personal">
+        <span className="avatar" aria-hidden="true">{iniciales}</span>
+        <span className="usuario-datos">
+          <span className="nombre-personal">{empleado.nombre}</span>
           {/* La cocina se muestra con su nombre ("Cocina 2" o la de su piso); el resto, con su rol y piso */}
           <span className="rol-personal">
             {empleado.etiquetaCocina || `${NOMBRE_ROL[empleado.rol]}${empleado.Piso ? ` · ${empleado.Piso.nombre}` : ''}`}
           </span>
-          <span className="nombre-personal">{empleado.nombre}</span>
-          <button type="button" className="btn btn-outline-secondary btn-sm" onClick={salir}>Salir</button>
-        </div>
-      </header>
+        </span>
+      </div>
+      <button type="button" className="boton-salir" onClick={salir} aria-label="Cerrar sesión" title="Cerrar sesión">
+        <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3 M10 17l5-5-5-5 M15 12H4" />
+        </svg>
+      </button>
+    </div>
+  )
 
-      {empleado.rol === 'admin' && (
-        <nav className="menu-personal" aria-label="Secciones de administración">
-          {SECCIONES_ADMIN.map(({ ruta, nombre, icono }) => (
-            <NavLink key={ruta} className="enlace-personal" to={ruta}>
-              <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
-                <path d={icono} />
-              </svg>
-              {nombre}
-            </NavLink>
-          ))}
-        </nav>
+  return (
+    <div className={esAdmin ? 'personal con-menu' : 'personal'}>
+      {esAdmin && (
+        <aside className="lateral">
+          <Marca />
+          <nav className="menu-personal" aria-label="Secciones de administración">
+            {SECCIONES_ADMIN.map(({ ruta, nombre, icono }) => (
+              <NavLink key={ruta} className="enlace-personal" to={ruta}>
+                <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
+                  <path d={icono} />
+                </svg>
+                {nombre}
+              </NavLink>
+            ))}
+          </nav>
+        </aside>
       )}
 
-      <main className="contenido-personal"><Outlet /></main>
+      <div className="principal">
+        <header className="cabecera-personal">
+          {esAdmin ? (
+            <div className="saludo">
+              <strong>Hola, {empleado.nombre.split(' ')[0]}</strong>
+              <span>{fecha}</span>
+            </div>
+          ) : (
+            <Marca />
+          )}
+          {usuario}
+        </header>
+        <main className="contenido-personal"><Outlet /></main>
+      </div>
     </div>
   )
 }

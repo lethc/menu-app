@@ -7,6 +7,7 @@
  */
 import { useRef, useState } from 'react'
 import api, { mensajeDeError, soles } from '../../api'
+import Indicadores from '../../components/Indicadores'
 import ListaCuentas from '../../components/cuentas/ListaCuentas'
 import PanelComprobantes from '../../components/comprobantes/PanelComprobantes'
 import useAccionesCuenta from '../../hooks/useAccionesCuenta'
@@ -38,30 +39,25 @@ export default function PanelCaja() {
 
   return (
     <>
-      <h1 className="h3 mb-3">Caja</h1>
+      <div className="titulo-pagina">
+        <div>
+          <h1>Caja</h1>
+          <p>Cuentas abiertas de los 3 pisos · se actualiza cada 3 segundos</p>
+        </div>
+      </div>
       {error && <div className="alert alert-warning py-2">{error}</div>}
 
-      {/* Resumen */}
-      <div className="row g-3 mb-4">
-        {[
-          ['Mesas ocupadas', cuentas.length],
-          ['Por cobrar', soles(porCobrar)],
-          ['Pagos por confirmar', pagosPorConfirmar],
-        ].map(([titulo, valor]) => (
-          <div key={titulo} className="col-4">
-            <div className="card text-center">
-              <div className="card-body py-2">
-                <div className="small text-muted">{titulo}</div>
-                <div className="fs-4 fw-bold">{valor}</div>
-              </div>
-            </div>
-          </div>
-        ))}
-      </div>
+      <Indicadores
+        items={[
+          { etiqueta: 'Mesas ocupadas', valor: cuentas.length, icono: '🍽️' },
+          { etiqueta: 'Por cobrar', valor: soles(porCobrar), icono: '💰' },
+          { etiqueta: 'Pagos por confirmar', valor: pagosPorConfirmar, icono: '📲', tono: 'aji' },
+        ]}
+      />
 
       <ListaCuentas cuentas={cuentas} puedeRegistrarFuga acciones={acciones} />
 
-      <h2 className="h4 mt-5 mb-3">Boletas y facturas de hoy</h2>
+      <h2 className="titulo-seccion mt-5">Boletas y facturas de hoy</h2>
       <PanelComprobantes />
     </>
   )

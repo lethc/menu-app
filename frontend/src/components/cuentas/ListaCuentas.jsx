@@ -48,7 +48,7 @@ export default function ListaCuentas({ cuentas, puedeRegistrarFuga, acciones }) 
   // Id de la cuenta cuyos datos de comprobante se están editando.
   const [editandoComprobante, setEditandoComprobante] = useState(null)
 
-  if (cuentas.length === 0) return <p className="text-muted">No hay cuentas abiertas.</p>
+  if (cuentas.length === 0) return <p className="nada">No hay cuentas abiertas. Aparecen cuando una mesa hace su primer pedido.</p>
 
   // [...cuentas] copia el arreglo antes de ordenarlo: sort() modifica el original.
   const ordenadas = [...cuentas].sort((a, b) => prioridad(a) - prioridad(b) || a.mesa.numero - b.mesa.numero)
@@ -68,7 +68,7 @@ export default function ListaCuentas({ cuentas, puedeRegistrarFuga, acciones }) 
             <div className={`card h-100 ${borde}`}>
               <div className="card-header d-flex justify-content-between align-items-center">
                 <div>
-                  <span className="fw-bold fs-5">Mesa {cuenta.mesa.numero}</span>
+                  <span className="ticket-mesa">Mesa {cuenta.mesa.numero}</span>
                   <small className="text-muted ms-2">{cuenta.mesa.piso}</small>
                 </div>
                 <small className="text-muted">hace {minutosDesde(cuenta.abiertaEn)} min</small>

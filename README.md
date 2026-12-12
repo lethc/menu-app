@@ -185,6 +185,14 @@ npm.cmd run preview -- --host localhost --port 5174 --strictPort
 
 Abre [localhost:5174](http://localhost:5174) e ingresa como `admin@restaurante.test` con `demo1234`. Selecciona **14 días** y prueba «¿En qué piso se perdió más dinero?» o «¿Qué piso tardó más en entregar los pedidos?».
 
+## Diseño
+
+Un solo color principal, **verde huacatay** (`#1f7a4f`), para acciones y lo seleccionado; **ají amarillo** (`#f2b01e`) solo para lo que pide atención (pendientes, por confirmar) y **rocoto** (`#d64035`) para lo urgente o los errores. Fondo gris verdoso claro con tarjetas blancas redondeadas: las fotos de los platos son las protagonistas.
+
+- **Cliente (celular):** portada con un plato de la carta, categorías con foto, platos en cuadrícula con botón `+`, barra de pestañas abajo (Carta, Pedido, Estado, Cuenta) y avance del pedido paso a paso. El pago se elige con fichas (Yape, Plin, efectivo, tarjeta).
+- **Personal:** menú lateral para administración, saludo y usuario arriba; indicadores con número grande en mozo, cocina, caja y reportes. Los pedidos se muestran como tickets: la franja de arriba pasa de verde a amarillo (10 min) y a rojo (20 min).
+- Todo el diseño vive en `frontend/src/tema.css`, que ajusta las variables de Bootstrap; los componentes siguen usando sus clases.
+
 ## Stack
 
 | Parte | Tecnología |
@@ -194,7 +202,7 @@ Abre [localhost:5174](http://localhost:5174) e ingresa como `admin@restaurante.t
 | ORM | Sequelize |
 | Autenticación | JWT (`jsonwebtoken`) + `bcryptjs` |
 | Frontend | React + Vite + React Router |
-| Estilos | Bootstrap 5 |
+| Estilos | Bootstrap 5 + tema propio (`src/tema.css`) y tipografía Plus Jakarta Sans (`@fontsource-variable`, sin depender de Google Fonts) |
 | Formularios | Formik + Yup |
 | QR | `qrcode` |
 | Despliegue | Docker Compose |
@@ -219,7 +227,8 @@ menu-app-project/
 ├── frontend/
 │   └── src/
 │       ├── pages/             una carpeta por tipo de usuario: cliente, admin, mozo, cocina, caja
-│       ├── components/        barra superior, rutas protegidas, tarjeta de pedido y carrito
+│       ├── components/        menú lateral, rutas protegidas, tickets de pedido, indicadores y carrito
+│       ├── tema.css           diseño de toda la app: colores, tarjetas, carta del cliente, tickets
 │       ├── hooks/             useIntervalo (actualización automática)
 │       ├── context/           sesión del empleado
 │       └── api.js             cliente HTTP (axios)
@@ -356,4 +365,5 @@ Para ver la carta como cliente: ingresa como administración → **Mesas y QR** 
 - [x] Inventario: stock de insumos, recetas por plato y avisos
 - [x] Fotos de los platos y asistente con IA en la carta del cliente
 - [x] Boletas y facturas electrónicas con sistema propio (XML firmado y envío directo a SUNAT; probado contra el ambiente beta)
+- [x] Rediseño visual: carta con fotos y pestañas tipo app, menú lateral del personal, tickets de cocina e indicadores
 - [ ] (Opcional, IA) Predicción de demanda con regresión lineal y TensorFlow.js
