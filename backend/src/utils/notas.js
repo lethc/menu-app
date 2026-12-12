@@ -96,12 +96,22 @@ function quitados(fragmento) {
 
 // ¿Nombra el fragmento a este plato? Basta con la mayoría de las palabras de su nombre
 // ("arroz chaufa" nombra a "Arroz chaufa de pollo", pero "arroz" solo no nombra a "Arroz con mariscos").
-function nombra(texto, plato) {
+function coincidencia(texto, plato) {
   const suyas = significativas(plato.nombre, 4)
-  if (suyas.length === 0) return false
   const dichas = palabras(texto)
-  const presentes = suyas.filter((p) => dichas.some((d) => iguales(d, p))).length
-  return presentes >= Math.ceil(suyas.length * 0.6)
+  const presentes = suyas.filter((p) => dichas.some((d) => iguales(d, p)))
+  const nombrado = suyas.length > 0 && presentes.length >= Math.ceil(suyas.length * 0.6)
+  return { nombrado, presentes, proporcion: suyas.length ? presentes.length / suyas.length : 0 }
+}
+const nombra = (texto, plato) => coincidencia(texto, plato).nombrado
+
+// Los platos que el texto nombra. Si dos platos comparten las palabras dichas ("arroz con pollo" también
+// parece "Arroz chaufa de pollo"), se queda el que coincide mejor.
+function platosNombrados(texto, platos) {
+  const candidatos = platos.map((plato) => ({ plato, ...coincidencia(texto, plato) })).filter((c) => c.nombrado)
+  return candidatos
+    .filter((a) => !candidatos.some((b) => (b.proporcion > a.proporcion || b.presentes.length > a.presentes.length) && a.presentes.every((p) => b.presentes.includes(p))))
+    .map((c) => c.plato)
 }
 
 /**
@@ -119,7 +129,7 @@ async function revisarNota(texto, { pedido = [], carta = [], soloNombrados = fal
   for (const fragmento of texto.split(/[;.\n]+/)) {
     const { terminos, resto } = quitados(fragmento)
     if (terminos.length === 0) continue
-    const nombrados = todos.filter((p) => nombra(resto, p))
+    const nombrados = platosNombrados(resto, todos)
     const aplicables = nombrados.length ? nombrados : soloNombrados ? [] : pedido
     for (const plato of aplicables) {
       const reglas = esenciales(plato, porPlato.get(plato.id))

@@ -45,6 +45,8 @@ const INSUMOS = [
   ['Zapallo', 'kg', 4, 1],
   ['Chancaca', 'kg', 3, 0.5],
   ['Helado de lúcuma', 'l', 8, 2],
+  ['Salchicha', 'kg', 6, 1.5],
+  ['Culantro', 'kg', 1.5, 0.3],
 ]
 
 // Lo que usa UNA porción de cada plato, en la unidad del insumo.
@@ -67,6 +69,12 @@ const RECETAS = {
   'Ensalada de quinua': { Quinua: 0.08, Palta: 0.5, Tomate: 0.08, Lechuga: 0.05, Limón: 0.03 },
   'Arroz chaufa de pollo': { Arroz: 0.2, Pollo: 0.12, Huevo: 1, 'Cebolla china': 0.03 },
   'Pollo a la brasa (1/4)': { Pollo: 0.35, 'Papa blanca': 0.3, Lechuga: 0.05 },
+  'Pollo a la brasa (1/2)': { Pollo: 0.7, 'Papa blanca': 0.5, Lechuga: 0.1 },
+  'Pollo a la brasa (entero)': { Pollo: 1.4, 'Papa blanca': 1, Lechuga: 0.2 },
+  'Arroz con pollo': { Arroz: 0.2, Pollo: 0.18, Culantro: 0.03, 'Cebolla roja': 0.03 },
+  'Arroz chaufa': { Arroz: 0.22, Huevo: 1, 'Cebolla china': 0.03 },
+  'Pollo broaster (1/4)': { Pollo: 0.35, 'Papa blanca': 0.3, Lechuga: 0.05 },
+  Salchipapa: { 'Papa blanca': 0.3, Salchicha: 0.12 },
   'Seco de res con frejoles': { 'Carne de res para guiso': 0.25, 'Frejoles canarios': 0.12, Arroz: 0.12 },
   'Maracuyá (jarra)': { Maracuyá: 0.4 },
   'Pisco sour': { Pisco: 0.07, Limón: 0.04 },

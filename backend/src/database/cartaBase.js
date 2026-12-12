@@ -23,6 +23,13 @@ module.exports = [
   { categoria: 'Entradas', nombre: 'Ensalada de quinua', precio: 20, descripcion: 'Quinua, palta, tomate y lechuga. Opción vegetariana', imagen: foto('ensalada-de-quinua') },
   { categoria: 'Fondos', nombre: 'Arroz chaufa de pollo', precio: 26, descripcion: 'Arroz frito con pollo, huevo y cebolla china', imagen: foto('arroz-chaufa-de-pollo') },
   { categoria: 'Fondos', nombre: 'Pollo a la brasa (1/4)', precio: 24, descripcion: 'Con papas fritas y ensalada', imagen: foto('pollo-a-la-brasa') },
+  // El pollo a la brasa se vende en tres tamaños: cada uno es un plato con su propio precio y receta.
+  { categoria: 'Fondos', nombre: 'Pollo a la brasa (1/2)', precio: 44, descripcion: 'Medio pollo con papas fritas y ensalada', imagen: foto('pollo-a-la-brasa') },
+  { categoria: 'Fondos', nombre: 'Pollo a la brasa (entero)', precio: 84, descripcion: 'Pollo entero con papas fritas y ensalada. Para compartir', imagen: foto('pollo-a-la-brasa') },
+  { categoria: 'Fondos', nombre: 'Arroz con pollo', precio: 26, descripcion: 'Arroz verde con culantro y presa de pollo' },
+  { categoria: 'Fondos', nombre: 'Arroz chaufa', precio: 22, descripcion: 'Arroz frito con huevo y cebolla china' },
+  { categoria: 'Fondos', nombre: 'Pollo broaster (1/4)', precio: 23, descripcion: 'Pollo frito crocante con papas fritas y ensalada' },
+  { categoria: 'Fondos', nombre: 'Salchipapa', precio: 18, descripcion: 'Papas fritas con salchicha' },
   { categoria: 'Fondos', nombre: 'Seco de res con frejoles', precio: 32, descripcion: 'Con arroz y frejoles canarios', imagen: foto('seco-de-res-con-frejoles') },
   { categoria: 'Bebidas', nombre: 'Maracuyá (jarra)', precio: 14, descripcion: 'Jugo natural de maracuyá', imagen: foto('maracuya') },
   { categoria: 'Bebidas', nombre: 'Pisco sour', precio: 22, descripcion: 'Pisco, limón y jarabe. Contiene alcohol', imagen: foto('pisco-sour') },

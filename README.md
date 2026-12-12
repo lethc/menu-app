@@ -40,7 +40,7 @@ El cliente toca **Llamar al mozo** o **Pedir la cuenta**. El mozo del piso recib
 
 ## Fotos de los platos
 
-Los 25 productos de la carta inicial incluyen fotos de muestra. Si la base de datos ya existe, ejecuta `npm run db:fotos` desde `backend` (o `docker compose exec api npm run db:fotos` después de reconstruir la imagen). El comando asigna fotos a los productos de la carta inicial que estén sin foto y conserva las que ya tienen.
+27 de los 31 productos de la carta inicial incluyen fotos de muestra (el arroz con pollo, el arroz chaufa, el pollo broaster y la salchipapa todavía no: súbelas desde **Carta**; los tres tamaños del pollo a la brasa comparten la misma foto). Si la base de datos ya existe, ejecuta `npm run db:fotos` desde `backend` (o `docker compose exec api npm run db:fotos` después de reconstruir la imagen). El comando asigna fotos a los productos de la carta inicial que estén sin foto y conserva las que ya tienen.
 
 En **Carta**, el administrador puede subir o cambiar la foto de cada plato. El navegador la reduce a 1000 px antes de enviarla. El cliente ve la miniatura en la carta y, al tocar el plato, la foto en grande. Las fotos subidas se guardan en `backend/uploads/` (inclúyelas en las copias de seguridad).
 
@@ -214,7 +214,7 @@ cd frontend && npm install && npm run dev
 
 ## Datos de prueba
 
-El seed crea 3 pisos, 24 mesas (8 por piso), 25 platos (6 entradas, 8 fondos, 6 bebidas y 5 postres) con sus recetas, 32 insumos y 11 empleados. **Todos usan la contraseña `demo1234`.**
+El seed crea 3 pisos, 24 mesas (8 por piso), 31 platos (6 entradas, 14 fondos, 6 bebidas y 5 postres) con sus recetas, 34 insumos y 11 empleados. **Todos usan la contraseña `demo1234`.**
 
 | Rol | Correo | Piso |
 |---|---|---|
