@@ -13,6 +13,7 @@
 import { useState } from 'react'
 import api, { mensajeDeError, soles } from '../../api'
 import useIntervalo from '../../hooks/useIntervalo'
+import TuComprobante from './TuComprobante'
 
 const MEDIOS = [
   { clave: 'yape', texto: 'Yape' },
@@ -35,9 +36,15 @@ export default function MiCuenta({ token }) {
   const [enviando, setEnviando] = useState(false)
   const [mensaje, setMensaje] = useState('')
 
+  // El código privado de la cuenta se guarda en este celular: así, cuando la mesa se cierre,
+  // solo quien pagó desde aquí puede recuperar su comprobante (otro cliente en la misma mesa no).
+  const claveCodigo = `comprobante:${token}`
+
   async function cargar() {
     try {
-      const { data } = await api.get(`/publico/mesas/${token}/cuenta`)
+      const guardado = localStorage.getItem(claveCodigo)
+      const { data } = await api.get(`/publico/mesas/${token}/cuenta`, { params: guardado ? { codigo: guardado } : {} })
+      if (data.codigo) localStorage.setItem(claveCodigo, data.codigo)
       setCuenta(data)
     } catch {
       // se reintenta en 5 s
@@ -47,13 +54,25 @@ export default function MiCuenta({ token }) {
   useIntervalo(cargar, 5000)
 
   if (!cuenta) return <p className="text-muted">Cargando tu cuenta…</p>
-  if (cuenta.estado === null) return <p className="text-muted text-center py-5">Todavía no tienes consumo.</p>
+  if (cuenta.estado === null) {
+    // Si ya pagó antes desde este celular, puede volver a ver su comprobante con el enlace privado.
+    const ultimo = localStorage.getItem(claveCodigo)
+    return (
+      <div className="text-center py-5">
+        <p className="text-muted">Todavía no tienes consumo.</p>
+        {ultimo && <a href={`/comprobante/${ultimo}`}>Ver mi último comprobante</a>}
+      </div>
+    )
+  }
   if (cuenta.estado === 'cerrada') {
     return (
-      <div className="alert alert-success text-center py-4">
-        <div className="fs-4">¡Gracias!</div>
-        Tu cuenta está pagada. Esperamos verte pronto.
-      </div>
+      <>
+        <div className="alert alert-success text-center py-4">
+          <div className="fs-4">¡Gracias!</div>
+          Tu cuenta está pagada. Esperamos verte pronto.
+        </div>
+        {cuenta.comprobante && <TuComprobante token={token} datos={cuenta} onCambio={cargar} />}
+      </>
     )
   }
 
@@ -121,6 +140,8 @@ export default function MiCuenta({ token }) {
       </ul>
 
       {mensaje && <div className="alert alert-info py-2">{mensaje}</div>}
+
+      {cuenta.comprobante && <TuComprobante token={token} datos={cuenta} onCambio={cargar} />}
 
       {/* 2 y 3. Formulario de pago: solo si queda algo por pagar que nadie haya avisado */}
       {disponible > 0 && (

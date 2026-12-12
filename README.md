@@ -45,6 +45,46 @@ Además: máximo 3 pedidos sin empezar por mesa, una sola llamada activa por mes
 - **Alertas:** las cuentas con pagos por confirmar, las que *pidieron la cuenta* y las que *comieron y no pagaron* (todo entregado hace 20 min o más y con saldo) aparecen primero y resaltadas.
 - **"Se fue sin pagar"**: solo la caja o el administrador pueden registrarlo (así un mozo no puede quedarse con el efectivo y decir que se fueron). Se guarda el monto perdido y quién lo registró.
 
+### Boletas y facturas electrónicas (sistema propio, sin proveedor)
+
+Cada cuenta cerrada genera su comprobante electrónico. El sistema arma el XML (UBL 2.1), lo **firma con el certificado digital del restaurante** y lo envía **directo a SUNAT**; guarda la constancia (CDR) que SUNAT devuelve. No hay plan ni proveedor intermedio (PSE): solo hacen falta el certificado y un usuario SOL secundario.
+
+**Cómo lo vive cada quien**
+
+- **El cliente**, en la pestaña **Cuenta**, ve *Tu comprobante*: puede escribir su **DNI** (boleta con datos) o su **RUC** (factura). Si no hace nada, se emite una boleta a «Clientes varios» (lo permite SUNAT hasta S/ 700; con más monto el DNI es obligatorio). Al cerrar la mesa recibe su comprobante en el celular: **ver/descargar el PDF**, recibirlo **por correo** (si el negocio lo configuró) o copiar su **enlace privado** (`/comprobante/…`) para verlo después. No tiene que ir a caja.
+- **La emisión espera 5 minutos** después de cerrar la mesa (`FACTURACION_ESPERA_MINUTOS`) por si el cliente aún quiere factura o dar su DNI: una boleta aceptada por SUNAT no se puede cambiar sin una nota de crédito. Si el cliente confirma sus datos, se emite al instante; la caja también puede tocar **Emitir ahora**.
+- **La caja** ve en cada cuenta si el cliente pidió factura o boleta con DNI, puede escribir o corregir sus datos (**Datos del comprobante**) y, debajo de las cuentas, la lista **Boletas y facturas de hoy** con su estado, **PDF** para imprimir, **Correo**, y **Reintentar / Volver a emitir**. Las cuentas cerradas sin comprobante aparecen aparte con el motivo (por ejemplo, boleta de más de S/ 700 sin DNI).
+- **El administrador** tiene **Comprobantes**: estado de la facturación (modo, certificado y su vencimiento, correo, pendientes/rechazados), filtros por fecha, tipo y estado, búsqueda y descarga del XML y del CDR para el contador. El mozo solo ve la etiqueta «Pidió factura»: el DNI y el RUC son de la caja.
+- Una **fuga** o una cuenta sin consumo no genera comprobante.
+
+**Modos (`FACTURACION_MODO` en `backend/.env`)**
+
+| Modo | Qué hace |
+|---|---|
+| `simulado` (predeterminado) | Arma el comprobante pero **no** lo envía a SUNAT. El PDF dice «sin valor tributario». Sirve para probar todo el flujo sin RUC ni certificado. |
+| `beta` | Firma y envía al **ambiente de pruebas de SUNAT** con el RUC de prueba `20000000001`. Antes ejecuta `npm run facturacion:certificado-prueba` (crea `backend/certs/prueba.pfx`, ignorado por git). Los comprobantes son de prueba y no tienen valor real. |
+| `produccion` | Envía a SUNAT de verdad. Necesita todo lo de la lista siguiente. |
+
+Cada modo lleva **su propia numeración**, así las pruebas nunca gastan números de la serie real, y cada comprobante guarda con qué modo se emitió.
+
+**Para pasar a producción** (la lista completa de variables está en `backend/.env.example`):
+
+1. Tener el RUC del restaurante habilitado como **emisor electrónico** ante SUNAT (SEE del contribuyente). El trámite y los plazos exactos conviene confirmarlos con tu contador.
+2. Crear en SOL un **usuario secundario** con permiso para enviar comprobantes y poner `SUNAT_USUARIO_SOL` y `SUNAT_CLAVE_SOL` (no uses el usuario principal).
+3. Un **certificado digital** (.pfx) del RUC, guardado en `backend/certs/` (carpeta ignorada por git, nunca se sube), con `CERTIFICADO_RUTA` y `CERTIFICADO_CLAVE`. El administrador ve cuántos días faltan para que venza.
+4. Completar los datos del emisor (`EMISOR_RUC`, `EMISOR_RAZON_SOCIAL`, `EMISOR_DIRECCION`, `EMISOR_UBIGEO`…) y las series (`SERIE_BOLETA`, `SERIE_FACTURA`).
+5. Confirmar con el contador la **tasa de IGV** (`IGV_PORCENTAJE`, 18 por defecto; los precios de la carta ya lo incluyen), cómo tratar la propina o el recargo al consumo y cuánto tiempo deben conservarse el XML y el CDR (el sistema los guarda en la base de datos).
+6. Probar varios días en modo `beta` antes de cambiar a `produccion`.
+
+**Cómo se protege la entrega**
+
+- Si SUNAT no responde, el comprobante queda **pendiente** y se reintenta solo (cada vez más espacio, hasta 1 hora). Una tarea cada minuto reintenta y emite los que falten; la caja y el administrador lo ven y pueden forzar el reintento.
+- Un comprobante **rechazado** se corrige (datos del cliente) y se vuelve a emitir con **el mismo número**, para que la numeración no tenga saltos. Los números nunca se repiten aunque cierren varias mesas a la vez.
+- El enlace privado de la cuenta solo está en el celular del cliente que pagó: otra persona que se siente después en la mesa no ve su comprobante ni sus datos.
+- El correo del cliente solo se usa para enviarle ese comprobante. El envío tiene un límite de 3 por comprobante por hora.
+
+**Todavía no incluye:** notas de crédito (corregir o anular un comprobante ya aceptado: hoy se hace desde SOL con el contador), la consulta automática de la razón social por RUC (no existe un servicio gratuito oficial: se escribe a mano y se valida el dígito verificador), comprobantes separados por comensal cuando la mesa divide la cuenta (se emite uno por mesa) ni el resumen diario de boletas (se envían una por una).
+
 ### Llamadas al mozo
 
 El cliente toca **Llamar al mozo** o **Pedir la cuenta**. **Pedir la cuenta** solo se activa cuando el mozo ya marcó como entregado al menos un pedido de la mesa (antes aparece desactivado con una explicación, y el servidor responde 409 si se intenta igual): así nadie llama al mozo a cobrar una mesa que todavía no comió. El mozo del piso recibe un bip, toca **Voy** (sus compañeros ven que ya va alguien y el cliente lee *"Diego va en camino"*) y luego **Atendida**. Las llamadas sin respuesta por 3 minutos o más se marcan en rojo; el administrador ve las de los 3 pisos.
@@ -172,6 +212,7 @@ menu-app-project/
 │       ├── routes/            URLs de la API
 │       ├── middlewares/       login (JWT), permisos por rol y errores
 │       ├── utils/             cuenta, inventario, carta, fotos y conexión con OpenRouter
+│       ├── facturacion/       boletas y facturas: XML, firma, SUNAT, PDF, correo y reintentos
 │       ├── database/          seed.js (datos base), inventario.js e historial.js (datos de ejemplo)
 │       ├── app.js             configuración de Express
 │       └── server.js          punto de entrada
@@ -195,6 +236,7 @@ Piso 1──* Mesa 1──* Cuenta 1──* Pedido 1──* DetallePedido *─�
 
 - **Cuenta:** la visita de un grupo a una mesa. Estados: `abierta`, `cerrada` (pagó todo) o `fuga` (se fue sin pagar).
 - **Pago:** los pagos por Yape o Plin quedan `pendiente` hasta que el mozo o la caja ven la notificación en el celular del negocio.
+- **Comprobante:** la boleta (03) o factura (01) de una cuenta, con su XML firmado, la constancia (CDR) de SUNAT y el estado de envío (`pendiente`, `aceptado`, `rechazado`, `simulado`, `anulado`). `SerieComprobante` lleva el último número de cada serie y modo. Los datos que pide el cliente (DNI/RUC) se guardan en la propia cuenta.
 
 ## Cómo ejecutarlo (sin Docker)
 
@@ -267,11 +309,18 @@ Para ver la carta como cliente: ingresa como administración → **Mesas y QR** 
 | POST | `/api/mesas/:id/abrir` | mozo, admin |
 | GET | `/api/publico/mesas/:token/cuenta` | cliente (QR) |
 | POST | `/api/publico/mesas/:token/pagos` | cliente (QR) |
+| PUT / DELETE | `/api/publico/mesas/:token/comprobante` | cliente (QR): datos para su boleta o factura |
+| GET | `/api/publico/comprobantes/:codigo` (y `/pdf`) | cliente (código privado de su cuenta) |
+| POST | `/api/publico/comprobantes/:codigo/correo` | cliente (código privado) |
 | GET | `/api/cuentas` | caja, admin · mozo (su piso) |
 | PATCH | `/api/cuentas/pagos/:pagoId` | caja, admin · mozo (su piso) |
 | POST | `/api/cuentas/:id/pagos` | caja, admin · mozo (su piso) |
 | POST | `/api/cuentas/:id/cerrar` | caja, admin · mozo (su piso) |
 | POST | `/api/cuentas/:id/fuga` | caja, admin |
+| GET | `/api/comprobantes`, `/api/comprobantes/estado` | caja, admin |
+| POST | `/api/comprobantes/cuenta/:cuentaId` (datos y emisión), `/cuenta/:cuentaId/emitir` | caja, admin |
+| GET | `/api/comprobantes/:id/pdf`, `/xml`, `/cdr` | caja, admin |
+| POST | `/api/comprobantes/:id/reintentar`, `/api/comprobantes/:id/correo` | caja, admin |
 | GET | `/api/reportes?desde=&hasta=` | admin |
 | GET | `/api/inventario` | admin, cocina |
 | POST / PUT / DELETE | `/api/inventario`, `/api/inventario/:id` | admin |
@@ -306,4 +355,5 @@ Para ver la carta como cliente: ingresa como administración → **Mesas y QR** 
 - [x] Reportes: ventas, pérdidas y tiempos de atención por piso
 - [x] Inventario: stock de insumos, recetas por plato y avisos
 - [x] Fotos de los platos y asistente con IA en la carta del cliente
+- [x] Boletas y facturas electrónicas con sistema propio (XML firmado y envío directo a SUNAT; probado contra el ambiente beta)
 - [ ] (Opcional, IA) Predicción de demanda con regresión lineal y TensorFlow.js

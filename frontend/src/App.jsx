@@ -14,6 +14,7 @@ import RutaProtegida from './components/RutaProtegida'
 import Login from './pages/Login'
 import NoEncontrado from './pages/NoEncontrado'
 import Carta from './pages/cliente/Carta'
+import Comprobante from './pages/cliente/Comprobante'
 import Platos from './pages/admin/Platos'
 import Mesas from './pages/admin/Mesas'
 import PanelMozo from './pages/mozo/PanelMozo'
@@ -22,6 +23,7 @@ import PanelCaja from './pages/caja/PanelCaja'
 import Reportes from './pages/admin/Reportes'
 import Inventario from './pages/admin/Inventario'
 import EquipoCocina from './pages/admin/EquipoCocina'
+import Comprobantes from './pages/admin/Comprobantes'
 
 // Cada <Route> asocia una URL (path) con el componente que se muestra (element).
 export default function App() {
@@ -29,6 +31,8 @@ export default function App() {
     <Routes>
       {/* Cliente: entra escaneando el QR de su mesa, sin login */}
       <Route path="/mesa/:token" element={<Carta />} />
+      {/* Cliente: vuelve a ver su boleta o factura con el enlace privado de su cuenta */}
+      <Route path="/comprobante/:codigo" element={<Comprobante />} />
 
       {/* Personal */}
       <Route path="/login" element={<Login />} />
@@ -40,6 +44,7 @@ export default function App() {
           <Route path="/admin/mesas" element={<Mesas />} />
           <Route path="/admin/cocinas" element={<EquipoCocina />} />
           <Route path="/admin/reportes" element={<Reportes />} />
+          <Route path="/admin/comprobantes" element={<Comprobantes />} />
         </Route>
         <Route element={<RutaProtegida roles={['mozo', 'admin']} />}>
           <Route path="/mozo" element={<PanelMozo />} />

@@ -11,11 +11,13 @@
  *   - "Pidió la cuenta": la mesa tocó "Pedir la cuenta".
  *   - "Comió y no pagó": ya se le entregó todo hace 20 minutos o más y aún debe.
  * Las cuentas con pagos por confirmar o con alertas aparecen primero.
+ * Si el cliente pidió boleta con DNI o factura se ve una etiqueta; la caja (no el mozo) puede ver y corregir los datos.
  */
 import { useState } from 'react'
 import { soles } from '../../api'
 import { minutosDesde } from '../../estados'
 import FormCobro from './FormCobro'
+import FormDatosComprobante from '../comprobantes/FormDatosComprobante'
 
 const MINUTOS_ALERTA_SIN_PAGAR = 20
 
@@ -39,8 +41,12 @@ function prioridad(cuenta) {
 }
 
 export default function ListaCuentas({ cuentas, puedeRegistrarFuga, acciones }) {
+  // Quien puede registrar fugas (caja y admin) también maneja los datos personales del comprobante.
+  const puedeEditarComprobante = puedeRegistrarFuga
   // Id de la cuenta cuyo formulario de cobro está abierto (solo uno a la vez).
   const [cobrando, setCobrando] = useState(null)
+  // Id de la cuenta cuyos datos de comprobante se están editando.
+  const [editandoComprobante, setEditandoComprobante] = useState(null)
 
   if (cuentas.length === 0) return <p className="text-muted">No hay cuentas abiertas.</p>
 
@@ -77,6 +83,10 @@ export default function ListaCuentas({ cuentas, puedeRegistrarFuga, acciones }) 
                 {alertas.pidioCuenta && <div className="badge text-bg-warning me-1 mb-2">Pidió la cuenta</div>}
                 {cuenta.pedidosEnCurso > 0 && (
                   <div className="badge text-bg-secondary me-1 mb-2">{cuenta.pedidosEnCurso} pedido(s) en curso</div>
+                )}
+                {cuenta.comprobante?.tipo === 'factura' && <div className="badge text-bg-info me-1 mb-2">Pidió factura</div>}
+                {cuenta.comprobante?.tipo === 'boleta' && cuenta.comprobante.docTipo && cuenta.comprobante.docTipo !== '0' && (
+                  <div className="badge text-bg-info me-1 mb-2">Boleta con documento</div>
                 )}
 
                 <table className="table table-sm mb-2">
@@ -122,6 +132,29 @@ export default function ListaCuentas({ cuentas, puedeRegistrarFuga, acciones }) 
                   </div>
                 ))}
 
+                {puedeEditarComprobante && cuenta.comprobante?.nombre && (
+                  <div className="small text-muted mb-2">
+                    {cuenta.comprobante.tipo === 'factura' ? 'RUC' : 'Doc.'} {cuenta.comprobante.docNumero} · {cuenta.comprobante.nombre}
+                  </div>
+                )}
+
+                {editandoComprobante === cuenta.id && (
+                  <div className="mb-2">
+                    <FormDatosComprobante
+                      inicial={cuenta.comprobante}
+                      consumido={cuenta.consumido}
+                      limite={700}
+                      puedeCorreo
+                      textoBoton="Guardar datos"
+                      onGuardar={async (peticion) => {
+                        await acciones.guardarDatosComprobante(cuenta, peticion)
+                        setEditandoComprobante(null)
+                      }}
+                      onCancelar={() => setEditandoComprobante(null)}
+                    />
+                  </div>
+                )}
+
                 {cobrando === cuenta.id ? (
                   <FormCobro
                     disponible={disponible}
@@ -147,6 +180,15 @@ export default function ListaCuentas({ cuentas, puedeRegistrarFuga, acciones }) 
                     >
                       Cerrar mesa
                     </button>
+                    {puedeEditarComprobante && editandoComprobante !== cuenta.id && (
+                      <button
+                        type="button"
+                        className="btn btn-outline-secondary btn-sm"
+                        onClick={() => setEditandoComprobante(cuenta.id)}
+                      >
+                        Datos del comprobante
+                      </button>
+                    )}
                     {puedeRegistrarFuga && cuenta.saldo > 0 && (
                       <button
                         type="button"

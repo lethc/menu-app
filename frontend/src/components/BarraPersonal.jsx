@@ -11,6 +11,7 @@ const SECCIONES_ADMIN = [
   { ruta: '/cocina', nombre: 'Cocina', icono: 'M6 14a5 5 0 0 1-1-10q2-1 4 0a4 4 0 0 1 7 0 5 5 0 1 1 2 10v7H6z M6 17h12' },
   { ruta: '/mozo', nombre: 'Mozos', icono: 'M3 17h18 M5 15a7 7 0 0 1 14 0z M12 6V4 M4 21h8l6-4' },
   { ruta: '/caja', nombre: 'Caja', icono: 'M3 14h18v7H3z M6 14V8h11l2 6 M7 3h9v5H7z M14 17h4' },
+  { ruta: '/admin/comprobantes', nombre: 'Comprobantes', icono: 'M6 3h9l4 4v14H6z M14 3v5h5 M9 13h7 M9 17h5' },
   { ruta: '/admin/reportes', nombre: 'Reportes', icono: 'M3 3v18h18 M7 17v-5 M12 17V7 M17 17V4' },
 ]
 

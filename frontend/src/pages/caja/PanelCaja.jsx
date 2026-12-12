@@ -8,6 +8,7 @@
 import { useRef, useState } from 'react'
 import api, { mensajeDeError, soles } from '../../api'
 import ListaCuentas from '../../components/cuentas/ListaCuentas'
+import PanelComprobantes from '../../components/comprobantes/PanelComprobantes'
 import useAccionesCuenta from '../../hooks/useAccionesCuenta'
 import useIntervalo from '../../hooks/useIntervalo'
 import { sonarAviso } from '../../sonido'
@@ -59,6 +60,9 @@ export default function PanelCaja() {
       </div>
 
       <ListaCuentas cuentas={cuentas} puedeRegistrarFuga acciones={acciones} />
+
+      <h2 className="h4 mt-5 mb-3">Boletas y facturas de hoy</h2>
+      <PanelComprobantes />
     </>
   )
 }

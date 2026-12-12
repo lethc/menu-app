@@ -34,6 +34,11 @@ export default function useAccionesCuenta(recargar, setError) {
     cerrar(cuenta) {
       return ejecutar(() => api.post(`/cuentas/${cuenta.id}/cerrar`))
     },
+    // La caja escribe los datos del cliente para su boleta o factura (si la mesa ya cerró, también la emite).
+    async guardarDatosComprobante(cuenta, datos) {
+      await api.post(`/comprobantes/cuenta/${cuenta.id}`, datos)
+      recargar()
+    },
     registrarFuga(cuenta) {
       const pregunta = `¿La mesa ${cuenta.mesa.numero} se fue sin pagar ${soles(cuenta.saldo)}? Se registrará como pérdida.`
       if (!confirm(pregunta)) return
