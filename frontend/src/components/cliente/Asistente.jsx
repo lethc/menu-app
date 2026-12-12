@@ -62,11 +62,13 @@ export default function Asistente({ token, platos, carrito, completarAlAbrir, on
   }, [turnos, pendiente])
 
   // Los últimos turnos dan contexto: así se entiende "¿y algo más barato?".
+  // Incluye lo que el asistente sugirió por su cuenta (turnos sin mensaje del cliente): así sabe
+  // qué ya ofreció y a qué responde un "dale".
   const historialReciente = () =>
     turnos
-      .filter((t) => !t.error && t.mensaje)
+      .filter((t) => !t.error)
       .slice(-4)
-      .map(({ mensaje, respuesta }) => ({ mensaje, respuesta }))
+      .map(({ mensaje, respuesta }) => ({ mensaje: mensaje || '', respuesta }))
 
   async function enviar(evento) {
     evento.preventDefault()

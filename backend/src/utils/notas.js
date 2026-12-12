@@ -87,7 +87,7 @@ function quitados(fragmento) {
     for (const [coincidencia, cola] of texto.matchAll(regex)) {
       resto = resto.replace(coincidencia, ' ')
       // "sin arroz con pollo" → solo "arroz"; "sin cebolla ni aji" → dos cosas distintas.
-      const hasta = cola.split(/\s+(?:pero|con|bien|y bien)\b/)[0]
+      const hasta = cola.split(/\s+(?:pero|con|bien|y bien|de|del|a|al|en|para|por)\s/)[0]
       for (const parte of hasta.split(/\s+(?:ni|y|o|e)\s+/)) terminos.push(parte)
     }
   }
@@ -139,4 +139,17 @@ async function revisarNota(texto, { pedido = [], carta = [], soloNombrados = fal
   return null
 }
 
-module.exports = { revisarNota }
+// Palabras de lo que el texto pide quitar o evitar: "otro plato sin arroz" → ["arroz"].
+function ingredientesEvitados(texto) {
+  if (typeof texto !== 'string') return []
+  const { terminos } = quitados(texto)
+  return [...new Set(terminos.flatMap((termino) => significativas(termino)))]
+}
+
+// ¿La receta (lista de nombres de insumos) lleva alguna de esas palabras?
+function llevaAlguno(ingredientes, palabrasEvitadas) {
+  const suyas = ingredientes.flatMap((nombre) => significativas(nombre))
+  return palabrasEvitadas.some((p) => suyas.some((s) => iguales(s, p)))
+}
+
+module.exports = { revisarNota, ingredientesEvitados, llevaAlguno, nombra }

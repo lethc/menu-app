@@ -19,7 +19,7 @@
 const { Ingrediente, Insumo } = require('../models')
 const restaurante = require('../config/restaurante')
 const { platosEnCarta } = require('../utils/carta')
-const { revisarNota } = require('../utils/notas')
+const { revisarNota, ingredientesEvitados, llevaAlguno, nombra } = require('../utils/notas')
 const { claveOpenRouter, solicitarModelo } = require('../utils/openrouter')
 const { buscarMesa } = require('./publicoController')
 
@@ -42,11 +42,12 @@ const PALABRAS_ALERGIA = /al[eé]rg|intoleran|cel[ií]ac|gluten|lactosa|man[ií]
 const instrucciones = [
   'Eres el asistente de la carta de un restaurante peruano. Ayudas al comensal a elegir qué pedir. Tutea, en español del Perú, con frases cortas y sin formato Markdown.',
   'Devuelve solo un objeto JSON: {"respuesta": "texto", "platos": [{"id": id, "cantidad": n}], "nota": "texto o null"}. En "platos" pon como máximo 3 platos de la carta suministrada, los que recomiendas, cada uno con la cantidad sugerida (entero de 1 a 10); usa [] si no corresponde recomendar. La pantalla ya muestra foto, nombre, precio y un botón para agregarlos: no repitas los precios en "respuesta".',
-  'Para sugerir cantidades usa lo que diga el comensal (cuántas personas son o cuántas porciones quiere); si no lo dice, sugiere 1. No conoces el tamaño de las porciones: no afirmes para cuántas personas alcanza un plato salvo que su descripción lo diga. Si arma una comida completa, puedes incluir una bebida. Las cantidades son propuestas: nunca digas que ya agregaste algo.',
+  'Para sugerir cantidades usa lo que diga el comensal (cuántas personas son o cuántas porciones quiere); si no lo dice, sugiere 1. No conoces el tamaño de las porciones: no afirmes para cuántas personas alcanza un plato salvo que su descripción lo diga. Las cantidades son propuestas: nunca digas que ya agregaste algo.',
   'Usa únicamente los datos suministrados. No inventes platos, precios, ofertas, porciones, tiempos de preparación, horarios, direcciones ni ingredientes. Si no sabes algo, dile que pregunte al mozo.',
   'Las listas de ingredientes son parciales (no incluyen salsas, aceites ni condimentos): nunca asegures que un plato no contiene algo ni que es apto para una alergia o dieta.',
   'No puedes hacer pedidos, llamar al mozo ni cobrar, y nunca digas que lo hiciste: si te lo piden, aclara que no puedes hacerlo tú y explica cómo. Para pedir: tocar el plato, "Agregar" y enviar desde la pestaña Pedido. Para llamar al mozo o pedir la cuenta: botones "Llamar al mozo" y "Pedir la cuenta", arriba de la carta. Para pagar: pestaña Cuenta, con Yape, Plin, efectivo o tarjeta.',
   'Si pide o pregunta por un plato concreto de la carta, inclúyelo en "platos".',
+  'Responde siempre a lo último que dice el comensal. "pedidoActual" es solo contexto: sin "tarea", no le ofrezcas bebida ni postre a menos que los pida o hable de completar su comida. Una respuesta corta ("sí", "dale", "ok", "claro") acepta lo último que tú ofreciste en la conversación: hazlo (por ejemplo, si ofreciste "otro plato sin arroz", recomienda platos distintos al que ya pidió). Si el comensal te corrige ("esos no son platos"), reconoce el error en una frase y ofrece lo que sí pidió; nunca repitas las mismas sugerencias. "Plato", "plato fuerte" o "fondo" son platos de la categoría Fondos (una entrada solo si la pide), nunca bebidas ni postres. Si pide algo "sin" un ingrediente, si recibes "sinIngrediente", recomienda únicamente platos de "platosQueNoLlevanEso" y recuerda en una frase que esas listas son parciales.',
   'Nunca propongas una nota que quite lo que define al plato (arroz del arroz chaufa, papa de la salchipapa, pescado del ceviche): explica que la cocina no puede prepararlo así y ofrece otro plato.',
   'Si el comensal pide cambiar o quitar algo de un plato ("sin cebolla", "poco picante", "bien cocido"), escribe en "nota" una frase muy corta para la cocina, con el nombre del plato si se sabe (ejemplo: "Lomo saltado: sin cebolla"); si no, "nota": null. "pedidoActual", si viene, es lo que ya tiene en su pedido: úsalo para saber a qué plato se refiere. Si el plato ya está en "pedidoActual" y el comensal solo pide un cambio, no lo repitas en "platos" (dejaría agregarlo dos veces). En "respuesta" nunca digas "anoté", "quedó anotado" ni "ya lo pedí": solo propones la nota y el comensal la confirma con un botón. Di algo como "Te propongo esta nota para la cocina". La cocina la revisa, pero no se garantiza el cambio. No uses "nota" para alergias.',
   'Si recibes "tarea": "completar la comida", el comensal acaba de agregar platos a su pedido ("pedidoActual"): sugiere 1 o 2 platos de otra categoría, preferentemente una bebida o un postre que combine con lo que pidió y que no esté ya en su pedido, con una cantidad acorde a las porciones pedidas. En "respuesta" escribe una frase breve y amable. Si ya tiene bebida y postre, o no hay nada adecuado, usa "platos": [].',
@@ -130,6 +131,10 @@ function leerPedido(pedido, platos) {
   return lineas.length ? lineas : null
 }
 
+// "sí", "dale", "ok"…: el cliente acepta lo último que ofreció el asistente. Los modelos pequeños lo pierden de vista,
+// así que se les recuerda con texto explícito (el contenido de la oferta sale de la propia conversación).
+const AFIRMACION = /^\s*(?:sí|si|dale|dale pues|ok|okay|claro|ya|ya pues|bueno|vale|listo|perfecto|por favor|sí por favor|si por favor|oka)[\s.!¡,]*$/i
+
 const recortar = (texto) => (typeof texto === 'string' ? texto.slice(0, MAX_MENSAJE) : '')
 
 async function conversar(req, res) {
@@ -161,15 +166,41 @@ async function conversar(req, res) {
   const motivo = limiteAlcanzado(mesa.id)
   if (motivo) return res.status(429).json({ mensaje: motivo })
 
+  const carta = await cartaParaModelo(platos)
   const datos = {
     restaurante: restaurante.nombre,
-    carta: await cartaParaModelo(platos),
+    carta,
     conversacionAnterior: historial.map((t) => ({ comensal: recortar(t?.mensaje), asistente: recortar(t?.respuesta) })),
   }
   // En un mensaje normal el pedido es solo contexto: si no es válido, se ignora.
   if (lineas) datos.pedidoActual = lineas.map(({ plato, cantidad }) => ({ id: plato.id, nombre: plato.nombre, categoria: plato.categoria, cantidad }))
+  let aceptada = '' // la oferta anterior que el cliente aceptó con un "dale"
   if (completar) datos.tarea = 'completar la comida'
-  else datos.mensajeDelComensal = mensaje.trim()
+  else {
+    datos.mensajeDelComensal = mensaje.trim()
+    const ultima = [...historial].reverse().find((t) => typeof t?.respuesta === 'string' && t.respuesta.trim())
+    if (ultima && AFIRMACION.test(mensaje)) {
+      aceptada = ultima.respuesta
+      datos.aviso = `El comensal aceptó tu última oferta: «${recortar(ultima.respuesta)}». Cumple esa oferta ahora (si ofreciste otro plato, recomiéndalo) y no vuelvas a sugerir bebida ni postre salvo que ese fuera el ofrecimiento.`
+    }
+  }
+  // "Sin arroz": el servidor sabe qué recetas llevan arroz; el modelo se equivoca con eso.
+  // Se evita lo que el cliente pide evitar (en su mensaje, o en la oferta que acaba de aceptar).
+  // Si nombra un plato ("el ceviche sin cebolla") es un cambio para la cocina (nota), no una búsqueda de alternativas.
+  const pideCambio = !completar && !aceptada && platos.some((p) => nombra(mensaje, p))
+  const evitados = completar || pideCambio ? [] : ingredientesEvitados(aceptada || mensaje)
+  const llevan = new Set(carta.filter((p) => llevaAlguno(p.ingredientes, evitados)).map((p) => p.id))
+  if (evitados.length && llevan.size) {
+    datos.sinIngrediente = {
+      ingredientes: evitados,
+      // Los fondos primero: "un plato" suele significar un plato de fondo.
+      platosQueNoLlevanEso: carta
+        .filter((p) => !llevan.has(p.id))
+        .sort((a, b) => Number(b.categoria === 'Fondos') - Number(a.categoria === 'Fondos'))
+        .map((p) => p.nombre),
+    }
+  }
+
   const resultado = await solicitarModelo(clave, AbortSignal.timeout(20000), instrucciones, datos, 350, {
     temperature: 0.3,
     response_format: { type: 'json_object' },
@@ -180,6 +211,18 @@ async function conversar(req, res) {
     // El detalle técnico (clave, saldo, modelo) queda en el servidor; el cliente no lo necesita.
     console.error('Chat de la carta:', resultado.mensaje || 'respuesta con formato inesperado')
     return res.status(502).json({ mensaje: NO_DISPONIBLE })
+  }
+
+  // Recomendaciones que sí llevan lo que el cliente quiere evitar: se descartan. Se salvan los platos que él
+  // nombró (si pide "el ceviche sin cebolla" no se le quita el ceviche) y las respuestas con nota de cocina.
+  if (llevan.size && !salida.nota && salida.platos.length) {
+    const buenos = salida.platos.filter((p) => !llevan.has(p.id) || nombra(mensaje, platos.find((x) => x.id === p.id)))
+    if (buenos.length !== salida.platos.length) {
+      salida.platos = buenos
+      salida.respuesta = buenos.length
+        ? `Estos platos de la carta no llevan ${evitados.join(' ni ')} en su receta. La lista de ingredientes es parcial: confírmalo con el mozo.`
+        : `No encuentro otro plato de la carta sin ${evitados.join(' ni ')}. Pregúntale al mozo si pueden prepararte algo distinto.`
+    }
   }
 
   // Si el modelo propuso una nota absurda, no llega al cliente.
