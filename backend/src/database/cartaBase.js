@@ -28,7 +28,7 @@ module.exports = [
   { categoria: 'Fondos', nombre: 'Pollo a la brasa (entero)', precio: 84, descripcion: 'Pollo entero con papas fritas y ensalada. Para compartir', imagen: foto('pollo-a-la-brasa') },
   { categoria: 'Fondos', nombre: 'Arroz con pollo', precio: 26, descripcion: 'Arroz verde con culantro y presa de pollo' },
   { categoria: 'Fondos', nombre: 'Arroz chaufa', precio: 22, descripcion: 'Arroz frito con huevo y cebolla china' },
-  { categoria: 'Fondos', nombre: 'Pollo broaster (1/4)', precio: 23, descripcion: 'Pollo frito crocante con papas fritas y ensalada' },
+  { categoria: 'Fondos', nombre: 'Pollo broaster', precio: 23, descripcion: 'Pollo frito crocante con papas fritas y ensalada' },
   { categoria: 'Fondos', nombre: 'Salchipapa', precio: 18, descripcion: 'Papas fritas con salchicha' },
   { categoria: 'Fondos', nombre: 'Seco de res con frejoles', precio: 32, descripcion: 'Con arroz y frejoles canarios', imagen: foto('seco-de-res-con-frejoles') },
   { categoria: 'Bebidas', nombre: 'Maracuyá (jarra)', precio: 14, descripcion: 'Jugo natural de maracuyá', imagen: foto('maracuya') },
