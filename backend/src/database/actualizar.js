@@ -7,11 +7,14 @@
  *      (antes, borrarlo se llevaba también esos platos de las cuentas y los reportes).
  *   3. inventario: crea las tablas y carga los datos de ejemplo si no hay insumos.
  *   4. platos: agrega la columna "imagen" (foto de cada plato).
+ *   5. carta: agrega los platos de la carta inicial que falten (con sus insumos y recetas).
+ *      No toca los platos que ya existen, ni los que eliminaste, ni tu inventario.
  */
 require('dotenv').config({ quiet: true })
 const { DataTypes } = require('sequelize')
-const { sequelize } = require('../models')
+const { sequelize, Plato } = require('../models')
 const cargarInventario = require('./inventario')
+const cartaBase = require('./cartaBase')
 
 async function protegerPlatos() {
   const tablas = sequelize.getQueryInterface()
@@ -48,11 +51,27 @@ async function agregarFotos() {
   console.log('✔ Columna platos.imagen agregada')
 }
 
+// Agrega a la carta los platos de la carta inicial que no estén (por nombre y categoría).
+// Un plato que eliminaste (retirado) cuenta como existente: no se vuelve a crear.
+async function ampliarCarta() {
+  const nuevos = []
+  for (const plato of cartaBase) {
+    const existe = await Plato.findOne({ where: { nombre: plato.nombre, categoria: plato.categoria } })
+    if (!existe) nuevos.push(plato)
+  }
+  if (nuevos.length === 0) return
+  await Plato.bulkCreate(nuevos)
+  console.log(`✔ ${nuevos.length} platos nuevos en la carta`)
+}
+
 async function actualizar() {
   await protegerPlatos()
   await agregarFotos() // antes del inventario, que ya consulta los platos con su foto
+  await ampliarCarta()
   const insumos = await cargarInventario()
   if (insumos) console.log(`✔ Inventario cargado: ${insumos} insumos y sus recetas`)
+  const recetas = await cargarInventario.completarInventario()
+  if (recetas) console.log(`✔ Recetas agregadas a ${recetas} platos`)
   console.log('✔ Base de datos al día')
 }
 

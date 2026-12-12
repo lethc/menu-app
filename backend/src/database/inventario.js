@@ -30,6 +30,21 @@ const INSUMOS = [
   ['Leche evaporada', 'l', 10, 2],
   ['Maíz morado', 'kg', 5, 1],
   ['Inca Kola 500 ml', 'und', 48, 12],
+  // Para los platos de la ampliación de la carta
+  ['Corazón de res', 'kg', 5, 1],
+  ['Choros', 'kg', 6, 2],
+  ['Tomate', 'kg', 8, 2],
+  ['Quinua', 'kg', 4, 1],
+  ['Lechuga', 'kg', 3, 1],
+  ['Cebolla china', 'kg', 2, 0.5],
+  ['Carne de res para guiso', 'kg', 8, 2],
+  ['Frejoles canarios', 'kg', 5, 1],
+  ['Maracuyá', 'kg', 10, 2],
+  ['Pisco', 'l', 6, 1],
+  ['Agua mineral 625 ml', 'und', 48, 12],
+  ['Zapallo', 'kg', 4, 1],
+  ['Chancaca', 'kg', 3, 0.5],
+  ['Helado de lúcuma', 'l', 8, 2],
 ]
 
 // Lo que usa UNA porción de cada plato, en la unidad del insumo.
@@ -47,6 +62,18 @@ const RECETAS = {
   'Inca Kola 500 ml': { 'Inca Kola 500 ml': 1 },
   'Suspiro a la limeña': { 'Leche evaporada': 0.15, Huevo: 1 },
   'Mazamorra morada': { 'Maíz morado': 0.1 },
+  'Anticuchos de corazón': { 'Corazón de res': 0.2, 'Papa amarilla': 0.15, 'Ají amarillo': 0.02 },
+  'Choritos a la chalaca': { Choros: 0.25, 'Cebolla roja': 0.05, Tomate: 0.08, Limón: 0.04 },
+  'Ensalada de quinua': { Quinua: 0.08, Palta: 0.5, Tomate: 0.08, Lechuga: 0.05, Limón: 0.03 },
+  'Arroz chaufa de pollo': { Arroz: 0.2, Pollo: 0.12, Huevo: 1, 'Cebolla china': 0.03 },
+  'Pollo a la brasa (1/4)': { Pollo: 0.35, 'Papa blanca': 0.3, Lechuga: 0.05 },
+  'Seco de res con frejoles': { 'Carne de res para guiso': 0.25, 'Frejoles canarios': 0.12, Arroz: 0.12 },
+  'Maracuyá (jarra)': { Maracuyá: 0.4 },
+  'Pisco sour': { Pisco: 0.07, Limón: 0.04 },
+  'Agua mineral 625 ml': { 'Agua mineral 625 ml': 1 },
+  Picarones: { Camote: 0.1, Zapallo: 0.1, Chancaca: 0.03 },
+  'Arroz con leche': { Arroz: 0.05, 'Leche evaporada': 0.1 },
+  'Helado de lúcuma': { 'Helado de lúcuma': 0.1 },
 }
 
 // Devuelve cuántos insumos cargó (0 si ya había).
@@ -75,6 +102,41 @@ async function cargarInventario() {
   })
 }
 
+// Para una base de datos que ya se usa: agrega las recetas de los platos que no tienen ninguna
+// (y los insumos que esas recetas necesitan). No toca el stock ni las recetas que ya existen.
+// Devuelve cuántos platos recibieron receta.
+async function completarInventario() {
+  await Insumo.sync()
+  await Ingrediente.sync()
+  return sequelize.transaction(async (transaction) => {
+    const platos = await Plato.findAll({ where: { retirado: false }, transaction })
+    const conReceta = new Set((await Ingrediente.findAll({ attributes: ['platoId'], transaction })).map((i) => i.platoId))
+    const sinReceta = platos.filter((plato) => !conReceta.has(plato.id) && RECETAS[plato.nombre])
+    if (sinReceta.length === 0) return 0
+
+    const necesarios = new Set(sinReceta.flatMap((plato) => Object.keys(RECETAS[plato.nombre])))
+    const existentes = await Insumo.findAll({ transaction })
+    const faltantes = INSUMOS.filter(([nombre]) => necesarios.has(nombre) && !existentes.some((i) => i.nombre === nombre))
+    await Insumo.bulkCreate(
+      faltantes.map(([nombre, unidad, stock, stockMinimo]) => ({ nombre, unidad, stock, stockMinimo })),
+      { transaction },
+    )
+
+    const insumos = await Insumo.findAll({ transaction })
+    await Ingrediente.bulkCreate(
+      sinReceta.flatMap((plato) =>
+        Object.entries(RECETAS[plato.nombre]).map(([nombre, cantidad]) => ({
+          platoId: plato.id,
+          insumoId: insumos.find((i) => i.nombre === nombre).id,
+          cantidad,
+        })),
+      ),
+      { transaction },
+    )
+    return sinReceta.length
+  })
+}
+
 // Solo se ejecuta al llamarlo desde la terminal (no cuando el seed lo importa).
 if (require.main === module) {
   cargarInventario()
@@ -89,3 +151,4 @@ if (require.main === module) {
 }
 
 module.exports = cargarInventario
+module.exports.completarInventario = completarInventario

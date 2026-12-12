@@ -16,4 +16,18 @@ module.exports = [
   { categoria: 'Bebidas', nombre: 'Inca Kola 500 ml', precio: 6, imagen: foto('inca-kola') },
   { categoria: 'Postres', nombre: 'Suspiro a la limeña', precio: 12, imagen: foto('suspiro-a-la-limena') },
   { categoria: 'Postres', nombre: 'Mazamorra morada', precio: 10, disponible: false, imagen: foto('mazamorra-morada') },
+
+  // Ampliación de la carta (3 platos más por sección). Todavía sin foto: se suben desde Carta.
+  { categoria: 'Entradas', nombre: 'Anticuchos de corazón', precio: 24, descripcion: 'Brochetas de corazón con papa dorada y ají' },
+  { categoria: 'Entradas', nombre: 'Choritos a la chalaca', precio: 26, descripcion: 'Choros con cebolla, tomate y limón' },
+  { categoria: 'Entradas', nombre: 'Ensalada de quinua', precio: 20, descripcion: 'Quinua, palta, tomate y lechuga. Opción vegetariana' },
+  { categoria: 'Fondos', nombre: 'Arroz chaufa de pollo', precio: 26, descripcion: 'Arroz frito con pollo, huevo y cebolla china' },
+  { categoria: 'Fondos', nombre: 'Pollo a la brasa (1/4)', precio: 24, descripcion: 'Con papas fritas y ensalada' },
+  { categoria: 'Fondos', nombre: 'Seco de res con frejoles', precio: 32, descripcion: 'Con arroz y frejoles canarios' },
+  { categoria: 'Bebidas', nombre: 'Maracuyá (jarra)', precio: 14, descripcion: 'Jugo natural de maracuyá' },
+  { categoria: 'Bebidas', nombre: 'Pisco sour', precio: 22, descripcion: 'Pisco, limón y jarabe. Contiene alcohol' },
+  { categoria: 'Bebidas', nombre: 'Agua mineral 625 ml', precio: 5 },
+  { categoria: 'Postres', nombre: 'Picarones', precio: 14, descripcion: 'Con miel de chancaca' },
+  { categoria: 'Postres', nombre: 'Arroz con leche', precio: 10, descripcion: 'Con canela' },
+  { categoria: 'Postres', nombre: 'Helado de lúcuma', precio: 12, descripcion: 'Dos bolas' },
 ]
