@@ -61,6 +61,8 @@ Pago.belongsTo(Empleado, { as: 'confirmadoPor', foreignKey: 'confirmadoPorId' })
 Mesa.hasMany(Llamada, { foreignKey: { name: 'mesaId', allowNull: false } })
 Llamada.belongsTo(Mesa, { foreignKey: { name: 'mesaId', allowNull: false } })
 Llamada.belongsTo(Empleado, { as: 'atendidaPor', foreignKey: 'atendidaPorId' })
+// El cocinero que empezó el pedido: solo él (o el admin) lo marca listo, y el mozo sabe a quién retirárselo.
+Pedido.belongsTo(Empleado, { as: 'cocinero', foreignKey: 'cocineroId' })
 // Lo que piden los clientes y no está en la carta: se guarda de qué mesa vino (para contar mesas distintas).
 Mesa.hasMany(PeticionFueraDeCarta, { foreignKey: { name: 'mesaId', allowNull: false }, onDelete: 'CASCADE' })
 PeticionFueraDeCarta.belongsTo(Mesa, { foreignKey: { name: 'mesaId', allowNull: false }, onDelete: 'CASCADE' })

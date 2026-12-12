@@ -12,5 +12,6 @@ router.use(verificarToken, permitirRoles('admin'))
 router.get('/', empleados.listar)
 router.post('/', empleados.crear)
 router.patch('/:id/activo', empleados.cambiarActivo)
+router.patch('/:id/cocina', empleados.configurarCocina)
 
 module.exports = router

@@ -51,9 +51,9 @@ async function seed() {
     [
       { nombre: 'Rosa Quispe', email: 'admin@restaurante.test', rol: 'admin' },
       { nombre: 'Carmen Flores', email: 'caja@restaurante.test', rol: 'caja' },
-      { nombre: 'Jorge Huamán', email: 'cocina1@restaurante.test', rol: 'cocina' },
-      { nombre: 'Lucía Mendoza', email: 'cocina2@restaurante.test', rol: 'cocina' },
-      { nombre: 'Pedro Rojas', email: 'cocina3@restaurante.test', rol: 'cocina' },
+      { nombre: 'Jorge Huamán', email: 'cocina1@restaurante.test', rol: 'cocina', cocinaNumero: 1 },
+      { nombre: 'Lucía Mendoza', email: 'cocina2@restaurante.test', rol: 'cocina', cocinaNumero: 2 },
+      { nombre: 'Pedro Rojas', email: 'cocina3@restaurante.test', rol: 'cocina', cocinaNumero: 3 },
       { nombre: 'Luis Torres', email: 'mozo1@restaurante.test', rol: 'mozo', pisoId: p1.id },
       { nombre: 'Ana Vargas', email: 'mozo2@restaurante.test', rol: 'mozo', pisoId: p1.id },
       { nombre: 'Diego Castillo', email: 'mozo3@restaurante.test', rol: 'mozo', pisoId: p2.id },

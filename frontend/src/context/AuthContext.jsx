@@ -35,7 +35,18 @@ export function AuthProvider({ children }) {
     setEmpleado(null)
   }
 
-  return <AuthContext.Provider value={{ empleado, login, logout }}>{children}</AuthContext.Provider>
+  // Vuelve a pedir los datos del empleado: si el administrador cambió el nombre de su cocina, se ve sin volver a ingresar.
+  async function refrescarEmpleado() {
+    try {
+      const { data } = await api.get('/auth/yo')
+      localStorage.setItem('empleado', JSON.stringify(data))
+      setEmpleado(data)
+    } catch {
+      // Si falla no pasa nada: se conserva lo que ya se mostraba.
+    }
+  }
+
+  return <AuthContext.Provider value={{ empleado, login, logout, refrescarEmpleado }}>{children}</AuthContext.Provider>
 }
 
 // Hook para leer la sesión desde cualquier componente: const { empleado, logout } = useAuth()

@@ -8,6 +8,8 @@
  *   3. inventario: crea las tablas y carga los datos de ejemplo si no hay insumos.
  *   4. platos: agrega la columna "imagen" (foto de cada plato).
  *   6. peticiones_fuera_de_carta: crea la tabla donde se guarda lo que los clientes piden y no está en la carta.
+ *   7. cocinas: cada pedido guarda qué cocinero lo preparó y cada cocina recibe su etiqueta
+ *      ("Cocina 1", "Cocina 2"… o la de su piso). Las cocinas existentes se numeran por orden de registro.
  *   5. carta: agrega los platos de la carta inicial que falten (con sus insumos y recetas).
  *      No toca los platos que ya existen, ni los que eliminaste, ni tu inventario.
  */
@@ -65,6 +67,47 @@ async function ampliarCarta() {
   console.log(`✔ ${nuevos.length} platos nuevos en la carta`)
 }
 
+// Cocinas: quién prepara cada pedido y cómo se llama cada cocina. Idempotente.
+async function prepararCocinas() {
+  const tablas = sequelize.getQueryInterface()
+
+  const empleados = await tablas.describeTable('empleados')
+  if (!empleados.cocina_etiqueta) {
+    await tablas.addColumn('empleados', 'cocina_etiqueta', {
+      type: DataTypes.ENUM('numero', 'piso'),
+      allowNull: false,
+      defaultValue: 'numero',
+    })
+    console.log('✔ Columna empleados.cocina_etiqueta agregada (por defecto: números)')
+  }
+  if (!empleados.cocina_numero) {
+    await tablas.addColumn('empleados', 'cocina_numero', { type: DataTypes.INTEGER })
+    console.log('✔ Columna empleados.cocina_numero agregada')
+  }
+
+  const pedidos = await tablas.describeTable('pedidos')
+  if (!pedidos.cocinero_id) {
+    await tablas.addColumn('pedidos', 'cocinero_id', {
+      type: DataTypes.INTEGER,
+      allowNull: true,
+      references: { model: 'empleados', key: 'id' },
+      onDelete: 'SET NULL',
+      onUpdate: 'CASCADE',
+    })
+    console.log('✔ Columna pedidos.cocinero_id agregada')
+  }
+
+  // Las cocinas que todavía no tienen número lo reciben por orden de registro (siguiendo al mayor ya usado).
+  const [cocinas] = await sequelize.query(
+    "SELECT id, cocina_numero AS numero FROM empleados WHERE rol = 'cocina' ORDER BY id",
+  )
+  let siguiente = Math.max(0, ...cocinas.map((c) => c.numero || 0)) + 1
+  for (const cocina of cocinas.filter((c) => !c.numero)) {
+    await sequelize.query('UPDATE empleados SET cocina_numero = ? WHERE id = ?', { replacements: [siguiente++, cocina.id] })
+    console.log(`✔ Cocina ${siguiente - 1} asignada al empleado ${cocina.id}`)
+  }
+}
+
 async function crearPeticiones() {
   // sync() sin opciones solo crea la tabla si falta: no toca nada más.
   await PeticionFueraDeCarta.sync()
@@ -73,6 +116,7 @@ async function crearPeticiones() {
 async function actualizar() {
   await protegerPlatos()
   await crearPeticiones()
+  await prepararCocinas()
   await agregarFotos() // antes del inventario, que ya consulta los platos con su foto
   await ampliarCarta()
   const insumos = await cargarInventario()

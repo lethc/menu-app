@@ -21,6 +21,7 @@ import PanelCocina from './pages/cocina/PanelCocina'
 import PanelCaja from './pages/caja/PanelCaja'
 import Reportes from './pages/admin/Reportes'
 import Inventario from './pages/admin/Inventario'
+import EquipoCocina from './pages/admin/EquipoCocina'
 
 // Cada <Route> asocia una URL (path) con el componente que se muestra (element).
 export default function App() {
@@ -37,6 +38,7 @@ export default function App() {
           <Route path="/admin/platos" element={<Platos />} />
           <Route path="/admin/inventario" element={<Inventario />} />
           <Route path="/admin/mesas" element={<Mesas />} />
+          <Route path="/admin/cocinas" element={<EquipoCocina />} />
           <Route path="/admin/reportes" element={<Reportes />} />
         </Route>
         <Route element={<RutaProtegida roles={['mozo', 'admin']} />}>

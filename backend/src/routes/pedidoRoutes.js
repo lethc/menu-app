@@ -13,5 +13,6 @@ router.use(verificarToken)
 router.get('/cocina', permitirRoles('cocina', 'admin'), pedidos.listarCocina)
 router.get('/mozo', permitirRoles('mozo', 'admin'), pedidos.listarMozo)
 router.patch('/:id/estado', pedidos.cambiarEstado)
+router.patch('/:id/tomar', permitirRoles('cocina', 'admin'), pedidos.tomar)
 
 module.exports = router

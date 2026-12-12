@@ -2,8 +2,10 @@
  * PÁGINA: Panel de cocina (/cocina)
  * Pantalla de la tablet de cocina. Muestra los pedidos por preparar, del más
  * antiguo al más nuevo, y se actualiza sola cada 3 segundos.
- *   - "Empezar": el cliente ve su pedido "En preparación".
- *   - "Listo":   el mozo del piso recibe el aviso para llevarlo a la mesa.
+ *   - "Empezar": el cliente ve su pedido "En preparación" y el pedido queda a nombre de este cocinero.
+ *   - "Listo":   el mozo del piso recibe el aviso para llevarlo a la mesa (y ve qué cocina lo preparó).
+ *                Solo lo marca quien lo empezó; si otro cocinero ayuda, toca "Tomar yo este pedido".
+ * Cada cocina ve los pedidos que le tocan: los de su piso si es "por piso", o todos si es "por número".
  * Suena un bip cada vez que llega un pedido nuevo.
  * Arriba avisa qué insumos se están acabando (al tocar "Empezar" se descuentan del stock).
  */
@@ -11,9 +13,11 @@ import { useRef, useState } from 'react'
 import api, { mensajeDeError } from '../../api'
 import TarjetaPedido from '../../components/TarjetaPedido'
 import useIntervalo from '../../hooks/useIntervalo'
+import { useAuth } from '../../context/AuthContext'
 import { sonarAviso } from '../../sonido'
 
 export default function PanelCocina() {
+  const { empleado, refrescarEmpleado } = useAuth()
   const [pedidos, setPedidos] = useState([])
   const [error, setError] = useState('')
   // Mensaje de la última acción. Va aparte de "error" para que la recarga automática no lo borre.
@@ -47,6 +51,21 @@ export default function PanelCocina() {
       setPorComprar([])
     }
   }, 15000)
+
+  // Si el administrador cambia el nombre de esta cocina, se actualiza sola en pantalla.
+  useIntervalo(refrescarEmpleado, 15000)
+
+  // Otro cocinero se hace cargo de un pedido que ya estaba en preparación.
+  async function tomar(pedido) {
+    if (!confirm(`¿Tomar este pedido? Lo está preparando ${pedido.cocinero.etiqueta} (${pedido.cocinero.nombre.split(' ')[0]}).`)) return
+    setAviso('')
+    try {
+      await api.patch(`/pedidos/${pedido.id}/tomar`)
+    } catch (e) {
+      setAviso(mensajeDeError(e))
+    }
+    cargar()
+  }
 
   async function cambiarEstado(pedido, estado) {
     setAviso('')
@@ -84,8 +103,9 @@ export default function PanelCocina() {
         <div className="row row-cols-1 row-cols-md-2 row-cols-xl-3 g-3">
           {pedidos.map((pedido) => (
             <div key={pedido.id} className="col">
-              {/* El botón cambia según el estado: pendiente → Empezar, en preparación → Listo */}
-              <TarjetaPedido pedido={pedido}>
+              {/* El botón cambia según el estado: pendiente → Empezar, en preparación → Listo.
+                  Si lo prepara otra cocina, no hay "Listo": solo se puede tomar (el admin puede terminarlo). */}
+              <TarjetaPedido pedido={pedido} yoId={empleado.id}>
                 {pedido.estado === 'pendiente' ? (
                   <button
                     type="button"
@@ -95,9 +115,18 @@ export default function PanelCocina() {
                     Empezar
                   </button>
                 ) : (
-                  <button type="button" className="btn btn-success btn-lg" onClick={() => cambiarEstado(pedido, 'listo')}>
-                    Listo
-                  </button>
+                  <>
+                    {(!pedido.cocinero || pedido.cocinero.id === empleado.id || empleado.rol === 'admin') && (
+                      <button type="button" className="btn btn-success btn-lg" onClick={() => cambiarEstado(pedido, 'listo')}>
+                        Listo
+                      </button>
+                    )}
+                    {pedido.cocinero && pedido.cocinero.id !== empleado.id && (
+                      <button type="button" className="btn btn-outline-secondary" onClick={() => tomar(pedido)}>
+                        Tomar yo este pedido
+                      </button>
+                    )}
+                  </>
                 )}
               </TarjetaPedido>
             </div>

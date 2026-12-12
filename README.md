@@ -20,6 +20,17 @@ Elige platos y envía ──► aparece "Recibido" + bip
 
 Las pantallas se actualizan solas consultando la API cada pocos segundos (*polling*): cocina y mozo cada 3 s, el cliente cada 5 s.
 
+### Cocinas: quién prepara cada pedido
+
+Cada cuenta de cocina es una cocina con nombre propio. Quien toca **Empezar** queda como el cocinero del pedido: el resto de las cocinas lo ve como *«Lo prepara Cocina 1 · Jorge»*, sin botón **Listo**, para que nadie termine lo que otro está haciendo. Solo ese cocinero (o el administrador) lo marca **Listo**. Si necesita ayuda, otra cocina toca **Tomar yo este pedido** y el pedido pasa a su nombre. El mozo del piso ve en su panel qué cocina lo preparó, para saber dónde retirarlo; el cliente solo ve «En preparación».
+
+En **Equipo de cocina** (administración) se decide cómo se llama cada cocina:
+
+- **Por número** (predeterminado): «Cocina 1», «Cocina 2»… Sirve aunque varias cocinas compartan piso. Recibe los pedidos de todos los pisos que no tengan una cocina propia.
+- **Por piso**: «Cocina · Segundo piso». Esa cocina recibe solo los pedidos de ese piso.
+
+Un piso sin cocina propia manda sus pedidos a todas las cocinas, de modo que ningún pedido queda sin ver. No puede haber dos cocinas con el mismo nombre (si comparten piso, usa números). Una cocina nueva se llama «Cocina N» con el siguiente número libre.
+
 ### Protección contra pedidos falsos
 
 Cualquiera puede fotografiar un QR y pedir desde su casa. Por eso el **primer pedido de una mesa** queda como *"Esperando al mozo"* y no llega a la cocina hasta que el mozo del piso confirma que la mesa está ocupada (**Aceptar**) o lo descarta (**Rechazar**). Desde ese momento la mesa queda *verificada* y sus siguientes pedidos van directo a la cocina. Si el mozo **abre la mesa** al sentar a los clientes, ni siquiera el primer pedido necesita confirmación.
@@ -268,7 +279,8 @@ Para ver la carta como cliente: ingresa como administración → **Mesas y QR** 
 | POST | `/api/reportes/asistente` | admin |
 | GET | `/api/pedidos/cocina` | cocina, admin |
 | GET | `/api/pedidos/mozo` | mozo (solo su piso), admin |
-| PATCH | `/api/pedidos/:id/estado` | cocina: en_preparacion, listo · mozo: pendiente (aceptar), entregado, cancelado |
+| PATCH | `/api/pedidos/:id/estado` | cocina: en_preparacion, listo (solo quien lo empezó) · mozo: pendiente (aceptar), entregado, cancelado |
+| PATCH | `/api/pedidos/:id/tomar` | cocina, admin |
 | GET | `/api/platos` | personal |
 | POST / DELETE | `/api/platos`, `/api/platos/:id` | admin |
 | PUT | `/api/platos/:id` | admin, cocina |
@@ -281,6 +293,7 @@ Para ver la carta como cliente: ingresa como administración → **Mesas y QR** 
 | POST | `/api/mesas/:id/nuevo-qr` | admin |
 | GET / POST | `/api/empleados` | admin |
 | PATCH | `/api/empleados/:id/activo` | admin |
+| PATCH | `/api/empleados/:id/cocina` | admin |
 
 ## Avance
 

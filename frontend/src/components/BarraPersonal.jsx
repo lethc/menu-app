@@ -7,6 +7,7 @@ const SECCIONES_ADMIN = [
   { ruta: '/admin/platos', nombre: 'Carta', icono: 'M12 6Q8 3 2 5v14q6-2 10 1 4-3 10-1V5q-6-2-10 1v14' },
   { ruta: '/admin/inventario', nombre: 'Inventario', icono: 'M3 7l9-4 9 4v10l-9 4-9-4z M3 7l9 4 9-4 M12 11v10' },
   { ruta: '/admin/mesas', nombre: 'Mesas y QR', icono: 'M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h3v4h4v3h-7z M21 14v1' },
+  { ruta: '/admin/cocinas', nombre: 'Equipo de cocina', icono: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8z M4 21a8 8 0 0 1 16 0 M17 3l2 2 M7 3 5 5' },
   { ruta: '/cocina', nombre: 'Cocina', icono: 'M6 14a5 5 0 0 1-1-10q2-1 4 0a4 4 0 0 1 7 0 5 5 0 1 1 2 10v7H6z M6 17h12' },
   { ruta: '/mozo', nombre: 'Mozos', icono: 'M3 17h18 M5 15a7 7 0 0 1 14 0z M12 6V4 M4 21h8l6-4' },
   { ruta: '/caja', nombre: 'Caja', icono: 'M3 14h18v7H3z M6 14V8h11l2 6 M7 3h9v5H7z M14 17h4' },
@@ -29,7 +30,10 @@ export default function BarraPersonal() {
       <header className="cabecera-personal">
         <Marca />
         <div className="sesion-personal">
-          <span className="rol-personal">{NOMBRE_ROL[empleado.rol]}{empleado.Piso && ` · ${empleado.Piso.nombre}`}</span>
+          {/* La cocina se muestra con su nombre ("Cocina 2" o la de su piso); el resto, con su rol y piso */}
+          <span className="rol-personal">
+            {empleado.etiquetaCocina || `${NOMBRE_ROL[empleado.rol]}${empleado.Piso ? ` · ${empleado.Piso.nombre}` : ''}`}
+          </span>
           <span className="nombre-personal">{empleado.nombre}</span>
           <button type="button" className="btn btn-outline-secondary btn-sm" onClick={salir}>Salir</button>
         </div>
