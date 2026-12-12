@@ -10,12 +10,15 @@
  *   6. peticiones_fuera_de_carta: crea la tabla donde se guarda lo que los clientes piden y no está en la carta.
  *   7. cocinas: cada pedido guarda qué cocinero lo preparó y cada cocina recibe su etiqueta
  *      ("Cocina 1", "Cocina 2"… o la de su piso). Las cocinas existentes se numeran por orden de registro.
+ *   8. comprobantes: tablas de boletas/facturas electrónicas y series, y los datos del cliente en la cuenta.
  *   5. carta: agrega los platos de la carta inicial que falten (con sus insumos y recetas).
  *      No toca los platos que ya existen, ni los que eliminaste, ni tu inventario.
  */
 require('dotenv').config({ quiet: true })
 const { DataTypes } = require('sequelize')
 const { sequelize, Plato, PeticionFueraDeCarta } = require('../models')
+const Comprobante = require('../models/Comprobante')
+const SerieComprobante = require('../models/SerieComprobante')
 const cargarInventario = require('./inventario')
 const cartaBase = require('./cartaBase')
 
@@ -114,6 +117,29 @@ async function prepararCocinas() {
   }
 }
 
+// Facturación electrónica: tablas nuevas y columnas de la cuenta (datos que pide el cliente). Idempotente.
+async function prepararFacturacion() {
+  await SerieComprobante.sync()
+  await Comprobante.sync()
+
+  const tablas = sequelize.getQueryInterface()
+  const cuentas = await tablas.describeTable('cuentas')
+  const nuevas = {
+    codigo: { type: DataTypes.STRING(32), unique: true }, // enlace privado del comprobante para el cliente
+    comp_tipo: { type: DataTypes.ENUM('boleta', 'factura') },
+    comp_doc_tipo: { type: DataTypes.STRING(1) },
+    comp_doc_numero: { type: DataTypes.STRING(15) },
+    comp_nombre: { type: DataTypes.STRING(150) },
+    comp_direccion: { type: DataTypes.STRING(200) },
+    comp_email: { type: DataTypes.STRING(100) },
+  }
+  for (const [columna, definicion] of Object.entries(nuevas)) {
+    if (cuentas[columna]) continue
+    await tablas.addColumn('cuentas', columna, definicion)
+    console.log(`✔ Columna cuentas.${columna} agregada`)
+  }
+}
+
 async function crearPeticiones() {
   // sync() sin opciones solo crea la tabla si falta: no toca nada más.
   await PeticionFueraDeCarta.sync()
@@ -123,6 +149,7 @@ async function actualizar() {
   await protegerPlatos()
   await crearPeticiones()
   await prepararCocinas()
+  await prepararFacturacion()
   await agregarFotos() // antes del inventario, que ya consulta los platos con su foto
   await ampliarCarta()
   const insumos = await cargarInventario()

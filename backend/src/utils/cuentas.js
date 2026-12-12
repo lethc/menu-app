@@ -75,9 +75,16 @@ async function cerrarSiCorresponde(cuenta, empleadoId, t) {
       { estado: 'cerrada', cerradaEn: new Date(), cerradaPorId: empleadoId },
       { transaction: t },
     )
+    avisarCierre(cuenta.id, t)
     return true
   }
   return false
 }
 
-module.exports = { redondear, calcularCuenta, motivoParaNoCerrar, motivoParaNoPedirCuenta, cerrarSiCorresponde }
+// Avisa a facturación que la cuenta se cerró (el comprobante se emite después, sin frenar el cierre).
+// Se pide el servicio aquí dentro, y no arriba, porque facturación también usa este archivo.
+function avisarCierre(cuentaId, t) {
+  require('../facturacion/servicio').avisarCierre(cuentaId, t)
+}
+
+module.exports = { avisarCierre, redondear, calcularCuenta, motivoParaNoCerrar, motivoParaNoPedirCuenta, cerrarSiCorresponde }

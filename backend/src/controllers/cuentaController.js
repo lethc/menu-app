@@ -9,7 +9,8 @@
  *     con el monto perdido y quién lo registró (para el reporte de pérdidas).
  */
 const { sequelize, Cuenta, Mesa, Piso, Pago, Llamada } = require('../models')
-const { calcularCuenta, motivoParaNoCerrar, cerrarSiCorresponde, redondear } = require('../utils/cuentas')
+const { pedidoDeCuenta } = require('../facturacion/datosCliente')
+const { calcularCuenta, motivoParaNoCerrar, cerrarSiCorresponde, avisarCierre, redondear } = require('../utils/cuentas')
 
 // Busca una cuenta abierta con su mesa y revisa que el empleado pueda tocarla.
 // Devuelve { cuenta } o { error, status } para responder con el código adecuado.
@@ -62,6 +63,12 @@ async function listarAbiertas(req, res) {
         pedidosEnCurso: totales.pedidosEnCurso,
         ultimaEntrega: totales.ultimaEntrega,
         pidioCuenta: pidieronCuenta.has(cuenta.Mesa.id),
+        // Lo que el cliente pidió para su comprobante. El mozo solo ve si pidió factura: el DNI o RUC es de la caja.
+        comprobante: cuenta.compTipo
+          ? rol === 'mozo'
+            ? { tipo: cuenta.compTipo }
+            : pedidoDeCuenta(cuenta)
+          : null,
         pagosPorConfirmar: totales.pagos
           .filter((p) => p.estado === 'pendiente')
           .map((p) => ({ id: p.id, monto: p.monto, metodo: p.metodo, createdAt: p.createdAt })),
@@ -151,6 +158,7 @@ async function cerrar(req, res) {
     if (motivo) return { status: 409, error: motivo }
 
     await cuenta.update({ estado: 'cerrada', cerradaEn: new Date(), cerradaPorId: req.empleado.id }, { transaction: t })
+    avisarCierre(cuenta.id, t)
     return { body: { id: cuenta.id, estado: 'cerrada' } }
   })
 

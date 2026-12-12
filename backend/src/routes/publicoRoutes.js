@@ -6,6 +6,7 @@
 const { Router, static: archivos } = require('express')
 const publico = require('../controllers/publicoController')
 const asistente = require('../controllers/chatController')
+const comprobantes = require('../controllers/comprobantePublicoController')
 const { CARPETA, CARPETA_CARTA_BASE, PREFIJO_CARTA_BASE } = require('../utils/imagenes')
 
 const router = Router()
@@ -20,5 +21,11 @@ router.post('/mesas/:token/llamadas', publico.llamarMozo)
 router.get('/mesas/:token/cuenta', publico.verCuenta)
 router.post('/mesas/:token/pagos', publico.avisarPago)
 router.post('/mesas/:token/asistente', asistente.conversar)
+// Boleta o factura: el cliente deja sus datos y luego recupera su comprobante con el código privado de su cuenta.
+router.put('/mesas/:token/comprobante', comprobantes.guardarDatos)
+router.delete('/mesas/:token/comprobante', comprobantes.borrarDatos)
+router.get('/comprobantes/:codigo', comprobantes.ver)
+router.get('/comprobantes/:codigo/pdf', comprobantes.pdf)
+router.post('/comprobantes/:codigo/correo', comprobantes.enviarCorreo)
 
 module.exports = router

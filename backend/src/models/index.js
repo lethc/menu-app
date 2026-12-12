@@ -9,6 +9,8 @@ const sequelize = require('../config/database')
 const Piso = require('./Piso')
 const Mesa = require('./Mesa')
 const Empleado = require('./Empleado')
+const Comprobante = require('./Comprobante')
+const SerieComprobante = require('./SerieComprobante')
 const Plato = require('./Plato')
 const Cuenta = require('./Cuenta')
 const Pedido = require('./Pedido')
@@ -67,8 +69,15 @@ Pedido.belongsTo(Empleado, { as: 'cocinero', foreignKey: 'cocineroId' })
 Mesa.hasMany(PeticionFueraDeCarta, { foreignKey: { name: 'mesaId', allowNull: false }, onDelete: 'CASCADE' })
 PeticionFueraDeCarta.belongsTo(Mesa, { foreignKey: { name: 'mesaId', allowNull: false }, onDelete: 'CASCADE' })
 
+// Comprobantes electrónicos: una cuenta tiene su boleta o factura; guarda quién la emitió.
+Cuenta.hasMany(Comprobante, { foreignKey: { name: 'cuentaId', allowNull: false }, onDelete: 'RESTRICT' })
+Comprobante.belongsTo(Cuenta, { foreignKey: { name: 'cuentaId', allowNull: false }, onDelete: 'RESTRICT' })
+Comprobante.belongsTo(Empleado, { as: 'emitidoPor', foreignKey: 'emitidoPorId' })
+
 module.exports = {
   sequelize,
+  Comprobante,
+  SerieComprobante,
   Piso,
   Mesa,
   Empleado,

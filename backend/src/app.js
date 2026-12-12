@@ -28,6 +28,7 @@ app.use('/api/faltantes', require('./routes/faltanteRoutes')) // lo que piden y 
 app.use('/api/pedidos', require('./routes/pedidoRoutes')) // cocina y mozos
 app.use('/api/llamadas', require('./routes/llamadaRoutes')) // mozos
 app.use('/api/cuentas', require('./routes/cuentaRoutes')) // caja, mozos y admin
+app.use('/api/comprobantes', require('./routes/comprobanteRoutes')) // boletas y facturas (caja y admin)
 app.use('/api/reportes', require('./routes/reporteRoutes')) // solo admin
 app.use('/api/inventario', require('./routes/inventarioRoutes')) // insumos y recetas
 app.use('/api/empleados', require('./routes/empleadoRoutes'))

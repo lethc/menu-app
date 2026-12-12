@@ -29,6 +29,17 @@ const Cuenta = sequelize.define(
     cerradaEn: { type: DataTypes.DATE },
     // Si los clientes se fueron sin pagar, cuánto dinero se perdió (para el reporte de pérdidas).
     montoPerdido: { type: DataTypes.DECIMAL(10, 2) },
+    // Enlace privado del comprobante: el celular del cliente lo guarda mientras la cuenta está abierta y,
+    // cuando la mesa se cierra, lo usa para recuperar su boleta o factura (otro cliente en la mesa no puede verla).
+    codigo: { type: DataTypes.STRING(32), unique: true },
+    // Lo que el cliente pidió para su comprobante (se llena desde su celular o lo escribe la caja).
+    // Sin datos: boleta a "Clientes varios" (hasta S/ 700).
+    compTipo: { type: DataTypes.ENUM('boleta', 'factura') },
+    compDocTipo: { type: DataTypes.STRING(1) }, // 1 DNI · 6 RUC · 4 carné de extranjería · 7 pasaporte
+    compDocNumero: { type: DataTypes.STRING(15) },
+    compNombre: { type: DataTypes.STRING(150) }, // nombre o razón social
+    compDireccion: { type: DataTypes.STRING(200) },
+    compEmail: { type: DataTypes.STRING(100) }, // si lo escribió, se le envía el comprobante a este correo
   },
   {
     tableName: 'cuentas',

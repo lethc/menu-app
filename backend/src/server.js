@@ -22,6 +22,7 @@ async function iniciar() {
   }
 
   app.listen(PORT, process.env.API_BIND_HOST, () => console.log(`✔ API escuchando en http://localhost:${PORT}`))
+  require('./facturacion/servicio').iniciarTareas() // reintentos a SUNAT y comprobantes que faltan por emitir
 }
 
 iniciar()

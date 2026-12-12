@@ -14,6 +14,9 @@ const { conImagen } = require('../utils/imagenes')
 const { claveOpenRouter } = require('../utils/openrouter')
 const { revisarNota } = require('../utils/notas')
 const { revisarRelevancia } = require('../utils/relevanciaNota')
+const { asegurarCodigo } = require('../facturacion/servicio')
+const { pedidoDeCuenta } = require('../facturacion/datosCliente')
+const { comprobanteDeCuenta, paraCliente, reglasParaCliente } = require('../facturacion/vista')
 
 // Límites para evitar abusos (por ejemplo, alguien que envía pedidos sin parar).
 const MAX_PLATOS_DISTINTOS = 20
@@ -279,8 +282,23 @@ async function verCuenta(req, res) {
     }
   }
 
+  // Boleta o factura. Con la cuenta abierta, cualquiera de la mesa puede ver y completar los datos.
+  // Ya cerrada, solo quien trae el código privado de la cuenta (otro cliente en la misma mesa no ve nada).
+  let comprobante = null
+  let codigo
+  if (cuenta.estado === 'abierta' || (req.query.codigo && req.query.codigo === cuenta.codigo)) {
+    codigo = await asegurarCodigo(cuenta)
+    comprobante = {
+      pedido: pedidoDeCuenta(cuenta),
+      emitido: paraCliente(await comprobanteDeCuenta(cuenta.id)),
+      ...reglasParaCliente(),
+    }
+  }
+
   res.json({
     estado: cuenta.estado,
+    codigo,
+    comprobante,
     consumido: totales.consumido,
     pagado: totales.pagado,
     porConfirmar: totales.porConfirmar,
