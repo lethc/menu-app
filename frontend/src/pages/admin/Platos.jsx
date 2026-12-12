@@ -90,7 +90,7 @@ export default function Platos() {
             validationSchema={esquema}
             onSubmit={crear}
           >
-            <Form className="row g-2">
+            <Form className="row g-2 align-items-start">
               <div className="col-md-3">
                 <Field name="nombre" className="form-control" placeholder="Nombre" />
                 <ErrorMessage name="nombre" component="div" className="text-danger small" />
