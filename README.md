@@ -187,7 +187,7 @@ Abre [localhost:5174](http://localhost:5174) e ingresa como `admin@restaurante.t
 
 ## Diseño
 
-Un solo color principal, **verde huacatay** (`#1f7a4f`), para acciones y lo seleccionado; **ají amarillo** (`#f2b01e`) solo para lo que pide atención (pendientes, por confirmar) y **rocoto** (`#d64035`) para lo urgente o los errores. Fondo gris verdoso claro con tarjetas blancas redondeadas: las fotos de los platos son las protagonistas.
+Paleta **carbón y ají**: carbón (`#1d1d20`) para botones y lo seleccionado, **ají amarillo** (`#f5a31a`) como único acento (lo que pide atención y la barra "Ver mi pedido"), **rocoto** (`#d64035`) para lo urgente y los errores, y un verde discreto solo para estados buenos (listo, confirmado, a tiempo). Fondo cálido `#f5f4f1` con tarjetas blancas redondeadas: las fotos de los platos son las protagonistas.
 
 - **Cliente (celular):** portada con un plato de la carta, categorías con foto, platos en cuadrícula con botón `+`, barra de pestañas abajo (Carta, Pedido, Estado, Cuenta) y avance del pedido paso a paso. El pago se elige con fichas (Yape, Plin, efectivo, tarjeta).
 - **Personal:** menú lateral para administración, saludo y usuario arriba; indicadores con número grande en mozo, cocina, caja y reportes. Los pedidos se muestran como tickets: la franja de arriba pasa de verde a amarillo (10 min) y a rojo (20 min).

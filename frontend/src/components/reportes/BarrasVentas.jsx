@@ -21,7 +21,7 @@ export default function BarrasVentas({ datos }) {
         <div key={d.dia} className="flex-fill d-flex flex-column justify-content-end align-items-center h-100" style={{ minWidth: 0 }}>
           {/* title = texto que aparece al pasar el mouse o mantener presionado */}
           <div
-            className="w-100 bg-success rounded-top"
+            className="w-100 bg-dark rounded-top"
             style={{ height: `${(d.monto / maximo) * 100}%`, minHeight: d.monto > 0 ? 2 : 0 }}
             title={`${etiquetaDia(d.dia)}: ${soles(d.monto)}`}
           />
