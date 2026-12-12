@@ -7,6 +7,32 @@ Proyecto académico: sistema web para un restaurante de **3 pisos y 11 empleados
 
 El cliente escanea el QR de su mesa, ve la carta, pide, llama al mozo y paga desde su celular. Cada mozo atiende su piso y el encargado ve los tres pisos y las mesas con saldo pendiente.
 
+## Capturas
+
+Capturas de la aplicación con los datos de prueba (el comprobante está en modo de prueba, sin valor tributario).
+
+**El cliente** escanea el QR, ve la carta con fotos, pide con ayuda del asistente de IA, y sigue y paga su cuenta desde el celular:
+
+![Carta, asistente de IA, pedido y pago del cliente](docs/img/cliente.png)
+
+**El mozo** acepta el primer pedido de la mesa, lleva los pedidos listos y confirma los pagos por Yape o Plin; **la cocina** ve los pedidos con su tiempo de espera y los insumos que quedan pocos:
+
+![Panel del mozo: aceptar, entregar y confirmar el pago](docs/img/personal.png)
+
+![Panel de cocina](docs/img/cocina.png)
+
+**El comprobante** electrónico llega al celular del cliente y se puede descargar en PDF con su código QR:
+
+![Boleta electrónica en el celular y en PDF](docs/img/comprobante.png)
+
+**La administración** compara ventas, pérdidas y tiempos de atención por piso y por cocinero:
+
+![Reportes por piso y por cocinero](docs/img/reportes.png)
+
+La arquitectura del sistema, en capas:
+
+![Arquitectura en capas](docs/img/arquitectura.png)
+
 ## Cómo funciona un pedido
 
 ```
@@ -236,6 +262,10 @@ menu-app-project/
 ```
 
 ## Modelo de datos
+
+![Modelo de datos](docs/img/modelo-datos.png)
+
+En resumen:
 
 ```
 Piso 1──* Mesa 1──* Cuenta 1──* Pedido 1──* DetallePedido *──1 Plato 1──* Ingrediente *──1 Insumo
