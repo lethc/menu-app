@@ -5,7 +5,7 @@ async function cargarFotos() {
   const total = await sequelize.transaction(async (transaction) => {
     let actualizados = 0
     for (const { nombre, categoria, imagen } of cartaBase) {
-      if (!imagen) continue // los platos agregados después todavía no traen foto de muestra
+      if (!imagen) continue
       const [cantidad] = await Plato.update({ imagen }, {
         where: { nombre, categoria, imagen: null, retirado: false },
         transaction,
