@@ -5,6 +5,8 @@
  *   - pendiente → "Avisamos al mozo de tu piso…"
  *   - en_camino → "Diego va en camino"
  * Cuando el mozo la marca como atendida, vuelven a aparecer los botones.
+ * "Pedir la cuenta" está desactivado hasta que el mozo entregue el primer pedido (el servidor también lo exige):
+ * así nadie llama al mozo a cobrar una mesa que todavía no comió.
  */
 import { useState } from 'react'
 import api, { mensajeDeError } from '../../api'
@@ -12,13 +14,15 @@ import useIntervalo from '../../hooks/useIntervalo'
 
 export default function LlamarMozo({ token }) {
   const [llamada, setLlamada] = useState(null) // llamada activa o null
+  const [motivoSinCuenta, setMotivoSinCuenta] = useState('') // por qué aún no puede pedir la cuenta ('' = ya puede)
   const [error, setError] = useState('')
   const [enviando, setEnviando] = useState(false)
 
   async function cargar() {
     try {
       const { data } = await api.get(`/publico/mesas/${token}/llamadas`)
-      setLlamada(data)
+      setLlamada(data.llamada)
+      setMotivoSinCuenta(data.motivoSinCuenta ?? '')
     } catch {
       // Si falla la consulta se mantiene lo último que se mostró; se reintenta en 5 s.
     }
@@ -51,7 +55,7 @@ export default function LlamarMozo({ token }) {
         <strong>{motivo}.</strong>{' '}
         {llamada.estado === 'en_camino' ? `${mozo} va en camino.` : 'Avisamos al mozo de tu piso…'}
         {/* Si llamó por atención y ahora quiere pagar, puede cambiar el motivo */}
-        {llamada.motivo !== 'cuenta' && (
+        {llamada.motivo !== 'cuenta' && !motivoSinCuenta && (
           <button type="button" className="btn btn-link btn-sm p-0 ms-2" onClick={() => llamar('cuenta')}>
             Pedir la cuenta
           </button>
@@ -75,12 +79,18 @@ export default function LlamarMozo({ token }) {
         <button
           type="button"
           className="btn btn-outline-dark flex-fill"
-          disabled={enviando}
+          disabled={enviando || Boolean(motivoSinCuenta)}
+          aria-describedby={motivoSinCuenta ? 'motivo-sin-cuenta' : undefined}
           onClick={() => llamar('cuenta')}
         >
           🧾 Pedir la cuenta
         </button>
       </div>
+      {motivoSinCuenta && (
+        <div id="motivo-sin-cuenta" className="text-muted small mt-1">
+          {motivoSinCuenta}
+        </div>
+      )}
       {error && <div className="text-danger small mt-1">{error}</div>}
     </div>
   )

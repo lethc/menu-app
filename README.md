@@ -36,7 +36,7 @@ Además: máximo 3 pedidos sin empezar por mesa, una sola llamada activa por mes
 
 ### Llamadas al mozo
 
-El cliente toca **Llamar al mozo** o **Pedir la cuenta**. El mozo del piso recibe un bip, toca **Voy** (sus compañeros ven que ya va alguien y el cliente lee *"Diego va en camino"*) y luego **Atendida**. Las llamadas sin respuesta por 3 minutos o más se marcan en rojo; el administrador ve las de los 3 pisos.
+El cliente toca **Llamar al mozo** o **Pedir la cuenta**. **Pedir la cuenta** solo se activa cuando el mozo ya marcó como entregado al menos un pedido de la mesa (antes aparece desactivado con una explicación, y el servidor responde 409 si se intenta igual): así nadie llama al mozo a cobrar una mesa que todavía no comió. El mozo del piso recibe un bip, toca **Voy** (sus compañeros ven que ya va alguien y el cliente lee *"Diego va en camino"*) y luego **Atendida**. Las llamadas sin respuesta por 3 minutos o más se marcan en rojo; el administrador ve las de los 3 pisos.
 
 ## Fotos de los platos
 

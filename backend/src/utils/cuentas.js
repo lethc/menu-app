@@ -8,7 +8,7 @@
  *   porConfirmar = suma de los pagos que el cliente avisó pero el personal aún no confirmó
  *   saldo        = consumido − pagado   (lo que falta pagar)
  */
-const { Pedido, DetallePedido, Pago } = require('../models')
+const { Cuenta, Pedido, DetallePedido, Pago } = require('../models')
 
 // Redondea a 2 decimales: evita resultados como 84.99999999 al sumar precios.
 const redondear = (n) => Math.round(n * 100) / 100
@@ -48,6 +48,16 @@ async function calcularCuenta(cuentaId, t) {
   }
 }
 
+// ¿Puede el cliente pedir la cuenta? Solo cuando ya le entregaron algo: pedirla antes obliga al mozo
+// a ir a la mesa sin que haya nada que cobrar. Devuelve null si puede, o el motivo (texto para el cliente).
+async function motivoParaNoPedirCuenta(mesaId, t) {
+  const cuenta = await Cuenta.findOne({ where: { mesaId, estado: 'abierta' }, transaction: t })
+  if (!cuenta) return 'Todavía no has pedido nada.'
+  if ((await Pedido.count({ where: { cuentaId: cuenta.id, estado: 'entregado' }, transaction: t })) > 0) return null
+  const enCurso = await Pedido.count({ where: { cuentaId: cuenta.id, estado: EN_CURSO }, transaction: t })
+  return enCurso > 0 ? 'Podrás pedir la cuenta cuando te entreguen tu primer pedido.' : 'Todavía no has pedido nada.'
+}
+
 // ¿Se puede cerrar la cuenta? Devuelve null si sí, o el motivo por el que no.
 function motivoParaNoCerrar(totales) {
   if (totales.pedidosEnCurso > 0) return 'Hay pedidos que todavía no se entregan'
@@ -70,4 +80,4 @@ async function cerrarSiCorresponde(cuenta, empleadoId, t) {
   return false
 }
 
-module.exports = { redondear, calcularCuenta, motivoParaNoCerrar, cerrarSiCorresponde }
+module.exports = { redondear, calcularCuenta, motivoParaNoCerrar, motivoParaNoPedirCuenta, cerrarSiCorresponde }

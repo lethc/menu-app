@@ -7,7 +7,7 @@
 const { Op } = require('sequelize')
 const { sequelize, Mesa, Piso, Plato, Cuenta, Pedido, DetallePedido, Llamada, Empleado, Pago } = require('../models')
 const restaurante = require('../config/restaurante')
-const { calcularCuenta, redondear } = require('../utils/cuentas')
+const { calcularCuenta, redondear, motivoParaNoPedirCuenta } = require('../utils/cuentas')
 const { transaccionStock, porcionesPorPlato, buscarFaltantes } = require('../utils/inventario')
 const { platosEnCarta } = require('../utils/carta')
 const { conImagen } = require('../utils/imagenes')
@@ -204,7 +204,9 @@ async function verLlamada(req, res) {
     // Solo el nombre del mozo: el cliente no necesita más datos del empleado.
     include: { model: Empleado, as: 'atendidaPor', attributes: ['nombre'] },
   })
-  res.json(llamada) // null si no hay llamada activa
+  // "motivoSinCuenta": por qué todavía no puede pedir la cuenta (null si ya puede). La pantalla lo usa
+  // para desactivar el botón y explicarlo.
+  res.json({ llamada, motivoSinCuenta: await motivoParaNoPedirCuenta(mesa.id) }) // llamada es null si no hay una activa
 }
 
 // POST /api/publico/mesas/:token/llamadas   Body: { motivo: "atencion" | "cuenta" }
@@ -216,6 +218,12 @@ async function llamarMozo(req, res) {
 
   const mesa = await buscarMesa(req.params.token)
   if (!mesa) return res.status(404).json({ mensaje: 'Este código QR no es válido' })
+
+  // La cuenta solo se puede pedir cuando ya entregaron algo (no se confía en que el botón esté desactivado).
+  if (motivo === 'cuenta') {
+    const motivoSin = await motivoParaNoPedirCuenta(mesa.id)
+    if (motivoSin) return res.status(409).json({ mensaje: motivoSin })
+  }
 
   // Si la mesa ya tiene una llamada activa no se crea otra: tocar el botón 10 veces
   // no debe llenar el panel del mozo de avisos repetidos.
