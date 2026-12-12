@@ -44,6 +44,8 @@ export default function Carta() {
   // Se pasa una función a useState para que leerCarrito se ejecute solo la primera vez.
   const [carrito, setCarrito] = useState(() => leerCarrito(token))
   const [aviso, setAviso] = useState('') // mensaje de éxito o error al enviar el pedido
+  // La nota para la cocina se guarda como el carrito. También la puede completar el asistente.
+  const [nota, setNota] = useState(() => localStorage.getItem(`nota-${token}`) || '')
   const [fichaId, setFichaId] = useState(null) // plato abierto en grande (null = ninguno)
   const [chatAbierto, setChatAbierto] = useState(false)
   const [completarAlAbrir, setCompletarAlAbrir] = useState(false) // el chat se abrió desde el resumen del pedido
@@ -64,6 +66,10 @@ export default function Carta() {
   useEffect(() => {
     localStorage.setItem(`carrito-${token}`, JSON.stringify(carrito))
   }, [carrito, token])
+
+  useEffect(() => {
+    localStorage.setItem(`nota-${token}`, nota)
+  }, [nota, token])
 
   // Mientras no hay datos se muestra un mensaje; así evitamos leer datos.mesa cuando aún es null.
   if (error) return <div className="container mt-5 alert alert-warning">{error}</div>
@@ -104,13 +110,24 @@ export default function Carta() {
     setChatAbierto(true)
   }
 
-  async function enviarPedido(nota) {
+  // Suma una frase a la nota para la cocina (la usa el asistente). Devuelve false si no cabe.
+  function agregarNota(texto) {
+    const actual = nota.trim()
+    if (actual.toLowerCase().includes(texto.toLowerCase())) return true
+    const nueva = actual ? `${actual}; ${texto}` : texto
+    if (nueva.length > 255) return false // el mismo límite que valida el backend
+    setNota(nueva)
+    return true
+  }
+
+  async function enviarPedido() {
     setAviso('')
     try {
       // Solo se envían ids y cantidades: el precio lo calcula el backend.
       const items = lineas.map((l) => ({ platoId: l.plato.id, cantidad: l.cantidad }))
-      const { data } = await api.post(`/publico/mesas/${token}/pedidos`, { items, nota })
+      const { data } = await api.post(`/publico/mesas/${token}/pedidos`, { items, nota: nota.trim() })
       setCarrito({}) // vacía el carrito y lleva al cliente al seguimiento
+      setNota('')
       setVista('pedidos')
       // El primer pedido de una mesa espera que el mozo confirme que está ocupada (contra pedidos falsos).
       setAviso(
@@ -199,6 +216,8 @@ export default function Carta() {
       {vista === 'carrito' && (
         <Carrito
           lineas={lineas}
+          nota={nota}
+          onNota={setNota}
           onCambiar={cambiarCantidad}
           onEnviar={enviarPedido}
           onVolver={() => setVista('carta')}
@@ -229,6 +248,7 @@ export default function Carta() {
           completarAlAbrir={completarAlAbrir}
           onElegir={setFichaId}
           onAgregar={agregarAlCarrito}
+          onAgregarNota={agregarNota}
           unidades={unidades}
           total={total}
           onVerPedido={() => {

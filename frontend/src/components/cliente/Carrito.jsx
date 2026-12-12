@@ -2,10 +2,12 @@
  * COMPONENTE: Carrito
  * Muestra los platos elegidos, permite cambiar cantidades, escribir una nota
  * para la cocina y enviar el pedido.
+ * La nota vive en la página (Carta.jsx) porque el asistente también puede agregarle texto.
  * Recibe por props:
  *   - lineas:     [{ plato, cantidad }] lo que hay en el carrito
  *   - onCambiar:  (platoId, cantidad) para cambiar una cantidad
- *   - onEnviar:   (nota) envía el pedido; devuelve una promesa
+ *   - nota, onNota: el texto de la nota para la cocina y la función que lo cambia
+ *   - onEnviar:   envía el pedido (con la nota); devuelve una promesa
  *   - onVolver:   regresa a la carta
  *   - onCompletar: (opcional) abre el asistente para que sugiera una bebida o un postre
  */
@@ -13,8 +15,7 @@ import { useState } from 'react'
 import { soles } from '../../api'
 import ControlCantidad from './ControlCantidad'
 
-export default function Carrito({ lineas, onCambiar, onEnviar, onVolver, onCompletar }) {
-  const [nota, setNota] = useState('') // texto del textarea (formulario controlado)
+export default function Carrito({ lineas, nota, onNota, onCambiar, onEnviar, onVolver, onCompletar }) {
   const [enviando, setEnviando] = useState(false)
 
   const total = lineas.reduce((suma, { plato, cantidad }) => suma + plato.precio * cantidad, 0)
@@ -22,8 +23,7 @@ export default function Carrito({ lineas, onCambiar, onEnviar, onVolver, onCompl
   async function enviar() {
     setEnviando(true) // desactiva el botón para que un doble toque no envíe el pedido dos veces
     try {
-      await onEnviar(nota.trim())
-      setNota('')
+      await onEnviar()
     } finally {
       // finally se ejecuta siempre, haya salido bien o mal: vuelve a activar el botón.
       setEnviando(false)
@@ -76,7 +76,7 @@ export default function Carrito({ lineas, onCambiar, onEnviar, onVolver, onCompl
         maxLength={255}
         placeholder="Por ejemplo: sin cebolla, poco picante…"
         value={nota}
-        onChange={(e) => setNota(e.target.value)} // cada tecla actualiza el estado
+        onChange={(e) => onNota(e.target.value)} // cada tecla actualiza el estado
       />
 
       <div className="d-grid gap-2">

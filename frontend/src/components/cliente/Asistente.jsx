@@ -5,6 +5,9 @@
  * su carrito; el pedido solo se envía cuando él lo decide, desde la pestaña Pedido.
  * La conversación queda en esta pestaña del celular (sessionStorage).
  *
+ * Notas para la cocina: si el cliente pide un cambio ("sin cebolla"), el asistente propone una
+ * nota y el cliente la confirma con un botón antes de que pase al pedido.
+ *
  * Completar la comida: la primera vez que el cliente agrega platos desde el chat y su pedido
  * aún no tiene bebida ni postre, el asistente le sugiere uno (una sola vez por visita).
  * También se puede pedir con el botón del resumen del pedido (completarAlAbrir): ahí sí se
@@ -16,6 +19,7 @@
  *   - completarAlAbrir: al abrirse, sugiere de inmediato una bebida o un postre
  *   - onElegir:   (platoId) abre la ficha del plato
  *   - onAgregar:  (platoId, cantidad) suma unidades al carrito
+ *   - onAgregarNota: (texto) suma una frase a la nota para la cocina; devuelve false si no cabe
  *   - unidades, total, onVerPedido: resumen del carrito y botón para ir a enviarlo
  */
 import { useEffect, useRef, useState } from 'react'
@@ -36,11 +40,13 @@ function leerConversacion(token) {
 // traían solo el id: se tratan como una unidad.
 const normalizar = (sugerido) => (typeof sugerido === 'number' ? { id: sugerido, cantidad: 1 } : sugerido)
 
-export default function Asistente({ token, platos, carrito, completarAlAbrir, onElegir, onAgregar, unidades, total, onVerPedido, onCerrar }) {
-  // Cada turno: { mensaje, respuesta, platos: [{ id, cantidad }], error }. Sin "mensaje" = sugerencia del asistente.
+export default function Asistente({ token, platos, carrito, completarAlAbrir, onElegir, onAgregar, onAgregarNota, unidades, total, onVerPedido, onCerrar }) {
+  // Cada turno: { mensaje, respuesta, platos: [{ id, cantidad }], nota, error }. Sin "mensaje" = sugerencia del asistente.
   const [turnos, setTurnos] = useState(() => leerConversacion(token))
   const [texto, setTexto] = useState('')
   const [pendiente, setPendiente] = useState('') // mensaje enviado que espera respuesta
+  const [notasAgregadas, setNotasAgregadas] = useState(() => new Set()) // turnos cuya nota ya pasó al pedido
+  const [notasLargas, setNotasLargas] = useState(() => new Set()) // turnos cuya nota no cupo
   const [completando, setCompletando] = useState(false) // esperando la sugerencia de bebida o postre
   const [agregados, setAgregados] = useState(() => new Set()) // "turno-platoId" ya pasados al carrito
   const final = useRef(null)
@@ -69,13 +75,22 @@ export default function Asistente({ token, platos, carrito, completarAlAbrir, on
     setTexto('')
     setPendiente(mensaje)
     try {
-      const { data } = await api.post(`/publico/mesas/${token}/asistente`, { mensaje, historial: historialReciente() })
-      setTurnos((antes) => [...antes, { mensaje, respuesta: data.respuesta, platos: data.platos }])
+      // El pedido actual ayuda a saber a qué plato se refiere un "sin cebolla".
+      const pedido = Object.entries(carrito).map(([id, cantidad]) => ({ id: Number(id), cantidad }))
+      const { data } = await api.post(`/publico/mesas/${token}/asistente`, { mensaje, pedido, historial: historialReciente() })
+      setTurnos((antes) => [...antes, { mensaje, respuesta: data.respuesta, platos: data.platos, nota: data.nota }])
     } catch (e) {
       setTurnos((antes) => [...antes, { mensaje, respuesta: mensajeDeError(e), platos: [], error: true }])
     } finally {
       setPendiente('')
     }
+  }
+
+  function agregarNota(indice, nota) {
+    const entra = onAgregarNota(nota)
+    const quitar = (antes) => new Set([...antes].filter((i) => i !== indice))
+    setNotasAgregadas((antes) => (entra ? new Set([...antes, indice]) : quitar(antes)))
+    setNotasLargas((antes) => (entra ? quitar(antes) : new Set([...antes, indice])))
   }
 
   // Si el chat se abrió desde el botón del resumen del pedido, la sugerencia se pide al instante.
@@ -170,6 +185,24 @@ export default function Asistente({ token, platos, carrito, completarAlAbrir, on
                       ))}
                   </div>
                 ))}
+                {turno.nota && (
+                  <div className="chat-nota">
+                    <small className="text-muted d-block">Nota para la cocina</small>
+                    <strong className="d-block mb-1">«{turno.nota}»</strong>
+                    {notasAgregadas.has(i) ? (
+                      <span className="chat-agregado m-0 w-100">✓ Nota agregada a tu pedido</span>
+                    ) : (
+                      <button type="button" className="btn btn-sm btn-outline-primary" onClick={() => agregarNota(i, turno.nota)}>
+                        Agregar a la nota del pedido
+                      </button>
+                    )}
+                    {notasLargas.has(i) && (
+                      <small className="text-danger d-block mt-1">
+                        No cabe en la nota del pedido (máximo 255 caracteres). Edítala en la pestaña Pedido.
+                      </small>
+                    )}
+                  </div>
+                )}
                 {porAgregar.length > 1 && (
                   <button type="button" className="btn btn-sm btn-primary mb-2" onClick={() => agregar(i, porAgregar)}>
                     Agregar todo · {soles(porAgregar.reduce((suma, s) => suma + s.plato.precio * s.cantidad, 0))}
