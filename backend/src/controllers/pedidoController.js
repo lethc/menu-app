@@ -144,7 +144,10 @@ async function cambiarEstado(req, res) {
 
     const cambios = { estado }
     // Quien toca "Empezar" queda como el cocinero del pedido.
-    if (estado === 'en_preparacion') cambios.cocineroId = req.empleado.id
+    if (estado === 'en_preparacion') {
+      cambios.cocineroId = req.empleado.id
+      cambios.cocineroDesde = new Date()
+    }
     // Guarda la hora del cambio en su columna. Ejemplo: estado "listo" → listoEn = ahora.
     if (regla.hora) cambios[regla.hora] = new Date()
     await pedido.update(cambios, { transaction: t })
@@ -180,7 +183,8 @@ async function tomar(req, res) {
     if (pedido.estado !== 'en_preparacion') {
       return { status: 409, error: 'Solo se puede tomar un pedido que está en preparación. Actualiza la pantalla.' }
     }
-    await pedido.update({ cocineroId: req.empleado.id }, { transaction: t })
+    // cocineroDesde se renueva: el tiempo de preparación de los reportes cuenta desde que este cocinero lo tomó.
+    await pedido.update({ cocineroId: req.empleado.id, cocineroDesde: new Date() }, { transaction: t })
     return { pedido }
   })
   if (resultado.error) return res.status(resultado.status).json({ mensaje: resultado.error })

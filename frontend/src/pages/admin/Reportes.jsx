@@ -3,7 +3,8 @@
  * Responde tres preguntas con datos reales del restaurante:
  *   1. ¿Cuánto vendemos?          → ventas, ticket promedio, platos más pedidos
  *   2. ¿Cuánto perdemos?          → clientes que se fueron sin pagar, por piso
- *   3. ¿Qué tan rápido atendemos? → tiempos de cocina, entrega y respuesta al llamar al mozo
+ *   3. ¿Qué tan rápido atendemos? → tiempos de cocina, entrega y respuesta al llamar al mozo,
+ *                                   y cuánto tarda cada cocinero en preparar sus pedidos
  * Arriba se elige el rango de fechas (botones rápidos o fechas exactas).
  * Abajo, un resumen en palabras señala el piso con más problemas.
  */
@@ -12,6 +13,7 @@ import api, { mensajeDeError, soles } from '../../api'
 import AsistenteAdministrativo from '../../components/reportes/AsistenteAdministrativo'
 import BarrasVentas from '../../components/reportes/BarrasVentas'
 import TablaPisos from '../../components/reportes/TablaPisos'
+import TablaCocineros from '../../components/reportes/TablaCocineros'
 
 // Fecha local con el formato que usa la API y el <input type="date">: "2026-12-01".
 function aTexto(fecha) {
@@ -161,6 +163,18 @@ export default function Reportes() {
             <div className="card-body">
               <h2 className="h5">Atención por piso</h2>
               <TablaPisos porPiso={reporte.porPiso} total={reporte.total} limites={reporte.limites} />
+            </div>
+          </section>
+
+          <section className="card mb-4">
+            <div className="card-body">
+              <h2 className="h5">Tiempos por cocinero</h2>
+              <TablaCocineros
+                porCocinero={reporte.porCocinero}
+                promedio={reporte.promedioCocina}
+                sinCocinero={reporte.sinCocinero}
+                limites={reporte.limites}
+              />
             </div>
           </section>
 

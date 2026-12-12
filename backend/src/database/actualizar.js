@@ -97,6 +97,12 @@ async function prepararCocinas() {
     console.log('✔ Columna pedidos.cocinero_id agregada')
   }
 
+  if (!pedidos.cocinero_desde) {
+    // Desde cuándo el cocinero actual tiene el pedido (empieza al tocar "Empezar" y se renueva si otro lo toma).
+    await tablas.addColumn('pedidos', 'cocinero_desde', { type: DataTypes.DATE })
+    console.log('✔ Columna pedidos.cocinero_desde agregada')
+  }
+
   // Las cocinas que todavía no tienen número lo reciben por orden de registro (siguiendo al mayor ya usado).
   const [cocinas] = await sequelize.query(
     "SELECT id, cocina_numero AS numero FROM empleados WHERE rol = 'cocina' ORDER BY id",

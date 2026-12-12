@@ -25,6 +25,7 @@ const Pedido = sequelize.define(
     preparandoEn: { type: DataTypes.DATE }, // cuándo la cocina lo empezó
     listoEn: { type: DataTypes.DATE }, // cuándo la cocina lo terminó
     entregadoEn: { type: DataTypes.DATE }, // cuándo el mozo lo llevó a la mesa
+    cocineroDesde: { type: DataTypes.DATE }, // desde cuándo lo tiene el cocinero actual (si otro lo toma, se renueva)
     // Quién lo prepara: se guarda en models/index.js como la relación "cocinero" (columna cocinero_id).
   },
   { tableName: 'pedidos' },

@@ -3,7 +3,8 @@
  * Responde las tres preguntas del dueño del restaurante:
  *   1. ¿Cuánto vendemos?            → ventas, cuentas atendidas, ticket promedio y platos más pedidos
  *   2. ¿Cuánto perdemos?            → clientes que se fueron sin pagar (cuentas en estado "fuga")
- *   3. ¿Qué tan rápido atendemos?   → tiempos de cocina, de entrega y de respuesta al llamar al mozo
+ *   3. ¿Qué tan rápido atendemos?   → tiempos de cocina, de entrega y de respuesta al llamar al mozo,
+ *                                     y cuánto tarda cada cocinero en preparar sus pedidos
  * Todo se calcula por rango de fechas y se desglosa por piso, que es lo que
  * permite ver en qué parte del local se está fallando.
  *
@@ -13,6 +14,7 @@
 const { Op } = require('sequelize')
 const { Piso, Mesa, Cuenta, Pedido, DetallePedido, Plato, Pago, Llamada, Empleado } = require('../models')
 const { redondear } = require('../utils/cuentas')
+const etiquetaCocina = require('../utils/etiquetaCocina')
 
 // Lima está en UTC-5 todo el año (no tiene horario de verano).
 const DESFASE_LIMA_MS = 5 * 60 * 60 * 1000
@@ -21,6 +23,10 @@ const MAX_DIAS = 366
 const LIMITE_LLAMADA_MIN = 3
 // Un pedido que tarda más de 30 minutos desde que se hace hasta que llega a la mesa cuenta como "lento".
 const LIMITE_PEDIDO_MIN = 30
+// Un cocinero se marca como lento si prepara más de 30 % por encima del promedio de la cocina,
+// pero solo con 5 pedidos o más: con menos, el promedio no dice nada.
+const COCINERO_FACTOR = 1.3
+const COCINERO_MIN_PEDIDOS = 5
 
 // Convierte "2026-12-01" en la fecha y hora exacta en que empieza ese día en Lima.
 const inicioDelDia = (texto) => new Date(`${texto}T00:00:00-05:00`)
@@ -97,7 +103,17 @@ async function calcularReporte({ desde, hasta, dias }) {
     // Pedidos que llegaron a la cocina en el rango (los cancelados no cuentan).
     Pedido.findAll({
       where: { createdAt: entre, estado: { [Op.ne]: 'cancelado' } },
-      include: { model: Cuenta, attributes: ['id'], include: { model: Mesa, attributes: ['pisoId'] } },
+      include: [
+        { model: Cuenta, attributes: ['id'], include: { model: Mesa, attributes: ['pisoId'] } },
+        // Para el reporte por cocinero: quién lo preparó y cuántos platos llevaba.
+        {
+          model: Empleado,
+          as: 'cocinero',
+          attributes: ['id', 'nombre', 'rol', 'cocinaEtiqueta', 'cocinaNumero', 'pisoId'],
+          include: { model: Piso, attributes: ['nombre'] },
+        },
+        { model: DetallePedido, as: 'detalles', attributes: ['cantidad'] },
+      ],
     }),
     DetallePedido.findAll({
       include: [
@@ -162,6 +178,42 @@ async function calcularReporte({ desde, hasta, dias }) {
   const porPiso = pisos.map((piso) => ({ pisoId: piso.id, piso: piso.nombre, ...calcularPiso(piso.id) }))
   const total = calcularPiso(null)
 
+  // ---- Tiempos por cocinero ----
+  // Solo cuentan los pedidos que ya salieron de cocina. El tiempo de preparación va desde que el cocinero
+  // toca "Empezar" (o toma el pedido de otro) hasta "Listo": no incluye la espera antes de empezar
+  // (que depende de cuánto trabajo había) ni el tiempo que tarda el mozo en llevarlo.
+  const preparados = pedidos.filter((p) => p.listoEn)
+  const tiempoDePreparacion = (p) => minutosEntre(p.cocineroDesde ?? p.preparandoEn, p.listoEn)
+  const resumirCocinero = (lista) => ({
+    pedidos: lista.length,
+    platos: lista.reduce((suma, p) => suma + p.detalles.reduce((s, d) => s + d.cantidad, 0), 0),
+    minPreparacion: promedio(lista.map(tiempoDePreparacion)),
+    minMasLento: lista.length ? Math.round(Math.max(...lista.map((p) => tiempoDePreparacion(p) ?? 0)) * 10) / 10 : null,
+  })
+  const gruposCocineros = new Map()
+  for (const p of preparados.filter((p) => p.cocinero)) {
+    if (!gruposCocineros.has(p.cocinero.id)) gruposCocineros.set(p.cocinero.id, { cocinero: p.cocinero, lista: [] })
+    gruposCocineros.get(p.cocinero.id).lista.push(p)
+  }
+  const promedioCocina = resumirCocinero(preparados.filter((p) => p.cocinero))
+  const porCocinero = [...gruposCocineros.values()]
+    .map(({ cocinero, lista }) => {
+      const resumen = resumirCocinero(lista)
+      return {
+        id: cocinero.id,
+        nombre: cocinero.nombre,
+        cocina: etiquetaCocina(cocinero),
+        ...resumen,
+        // Más lento que el resto de la cocina (solo con suficientes pedidos para que el promedio signifique algo).
+        lento:
+          resumen.pedidos >= COCINERO_MIN_PEDIDOS &&
+          resumen.minPreparacion !== null &&
+          promedioCocina.minPreparacion !== null &&
+          resumen.minPreparacion > promedioCocina.minPreparacion * COCINERO_FACTOR,
+      }
+    })
+    .sort((a, b) => b.pedidos - a.pedidos || a.nombre.localeCompare(b.nombre))
+
   // ---- Ventas por día (rellena con 0 los días sin ventas para que el gráfico no tenga huecos) ----
   const ventasPorDia = {}
   for (let i = 0; i < dias; i++) {
@@ -196,6 +248,9 @@ async function calcularReporte({ desde, hasta, dias }) {
     ventasPorDia: Object.entries(ventasPorDia).map(([dia, monto]) => ({ dia, monto })),
     porMetodo,
     topPlatos,
+    porCocinero,
+    promedioCocina, // el promedio de toda la cocina, para comparar a cada cocinero
+    sinCocinero: preparados.filter((p) => !p.cocinero).length, // pedidos de antes de que se registrara quién cocina
     // Detalle de cada pérdida: cuándo, en qué mesa, cuánto y quién la registró (para revisarla).
     fugas: fugas.map((c) => ({
       id: c.id,
@@ -205,7 +260,12 @@ async function calcularReporte({ desde, hasta, dias }) {
       monto: Number(c.montoPerdido || 0),
       registradoPor: c.cerradaPor?.nombre || null,
     })),
-    limites: { llamadaMin: LIMITE_LLAMADA_MIN, pedidoMin: LIMITE_PEDIDO_MIN },
+    limites: {
+      llamadaMin: LIMITE_LLAMADA_MIN,
+      pedidoMin: LIMITE_PEDIDO_MIN,
+      cocineroFactor: COCINERO_FACTOR,
+      cocineroMinPedidos: COCINERO_MIN_PEDIDOS,
+    },
   }
 }
 
