@@ -12,6 +12,7 @@ const { transaccionStock, porcionesPorPlato, buscarFaltantes } = require('../uti
 const { platosEnCarta } = require('../utils/carta')
 const { conImagen } = require('../utils/imagenes')
 const { claveOpenRouter } = require('../utils/openrouter')
+const { revisarNota } = require('../utils/notas')
 
 // Límites para evitar abusos (por ejemplo, alguien que envía pedidos sin parar).
 const MAX_PLATOS_DISTINTOS = 20
@@ -79,7 +80,10 @@ async function crearPedido(req, res) {
       return res.status(400).json({ mensaje: `La cantidad de cada plato debe estar entre 1 y ${MAX_CANTIDAD_POR_PLATO}` })
     }
   }
-  if (nota && String(nota).length > 255) {
+  if (nota != null && typeof nota !== 'string') {
+    return res.status(400).json({ mensaje: 'La nota debe ser un texto' })
+  }
+  if (nota && nota.length > 255) {
     return res.status(400).json({ mensaje: 'La nota es demasiado larga' })
   }
 
@@ -95,6 +99,10 @@ async function crearPedido(req, res) {
   if (platos.length !== new Set(ids).size) {
     return res.status(409).json({ mensaje: 'Algún plato se agotó. Actualiza la carta e inténtalo de nuevo.' })
   }
+
+  // Filtro de notas absurdas: la cocina no puede preparar "arroz chaufa sin arroz".
+  const absurda = await revisarNota(nota, { pedido: platos })
+  if (absurda) return res.status(400).json({ mensaje: absurda.mensaje })
 
   // 3. Guardar todo dentro de una TRANSACCIÓN: o se guarda el pedido completo, o no se guarda nada.
   // Todas las consultas dentro reciben { transaction: t }. Si algo falla, Sequelize

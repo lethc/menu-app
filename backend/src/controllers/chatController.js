@@ -19,6 +19,7 @@
 const { Ingrediente, Insumo } = require('../models')
 const restaurante = require('../config/restaurante')
 const { platosEnCarta } = require('../utils/carta')
+const { revisarNota } = require('../utils/notas')
 const { claveOpenRouter, solicitarModelo } = require('../utils/openrouter')
 const { buscarMesa } = require('./publicoController')
 
@@ -46,6 +47,7 @@ const instrucciones = [
   'Las listas de ingredientes son parciales (no incluyen salsas, aceites ni condimentos): nunca asegures que un plato no contiene algo ni que es apto para una alergia o dieta.',
   'No puedes hacer pedidos, llamar al mozo ni cobrar, y nunca digas que lo hiciste: si te lo piden, aclara que no puedes hacerlo tú y explica cómo. Para pedir: tocar el plato, "Agregar" y enviar desde la pestaña Pedido. Para llamar al mozo o pedir la cuenta: botones "Llamar al mozo" y "Pedir la cuenta", arriba de la carta. Para pagar: pestaña Cuenta, con Yape, Plin, efectivo o tarjeta.',
   'Si pide o pregunta por un plato concreto de la carta, inclúyelo en "platos".',
+  'Nunca propongas una nota que quite lo que define al plato (arroz del arroz chaufa, papa de la salchipapa, pescado del ceviche): explica que la cocina no puede prepararlo así y ofrece otro plato.',
   'Si el comensal pide cambiar o quitar algo de un plato ("sin cebolla", "poco picante", "bien cocido"), escribe en "nota" una frase muy corta para la cocina, con el nombre del plato si se sabe (ejemplo: "Lomo saltado: sin cebolla"); si no, "nota": null. "pedidoActual", si viene, es lo que ya tiene en su pedido: úsalo para saber a qué plato se refiere. Si el plato ya está en "pedidoActual" y el comensal solo pide un cambio, no lo repitas en "platos" (dejaría agregarlo dos veces). En "respuesta" nunca digas "anoté", "quedó anotado" ni "ya lo pedí": solo propones la nota y el comensal la confirma con un botón. Di algo como "Te propongo esta nota para la cocina". La cocina la revisa, pero no se garantiza el cambio. No uses "nota" para alergias.',
   'Si recibes "tarea": "completar la comida", el comensal acaba de agregar platos a su pedido ("pedidoActual"): sugiere 1 o 2 platos de otra categoría, preferentemente una bebida o un postre que combine con lo que pidió y que no esté ya en su pedido, con una cantidad acorde a las porciones pedidas. En "respuesta" escribe una frase breve y amable. Si ya tiene bebida y postre, o no hay nada adecuado, usa "platos": [].',
   'Si preguntan algo ajeno a la carta o a este restaurante, di que solo puedes ayudar con la carta y su pedido, y usa "platos": [].',
@@ -149,6 +151,13 @@ async function conversar(req, res) {
   const lineas = leerPedido(pedido, platos)
   if (completar && !lineas) return res.status(400).json({ mensaje: 'El pedido no es válido.' })
 
+  // Pedir un plato sin lo que lo define ("arroz chaufa sin arroz") se corta aquí: sin gastar una consulta a la IA.
+  // Solo se revisa si el cliente nombra el plato; una pregunta suelta ("¿algo sin arroz?") sigue su curso.
+  if (!completar) {
+    const absurda = await revisarNota(mensaje, { pedido: lineas?.map((l) => l.plato), carta: platos, soloNombrados: true })
+    if (absurda) return res.json({ respuesta: absurda.mensaje, platos: [], nota: null })
+  }
+
   const motivo = limiteAlcanzado(mesa.id)
   if (motivo) return res.status(429).json({ mensaje: motivo })
 
@@ -171,6 +180,15 @@ async function conversar(req, res) {
     // El detalle técnico (clave, saldo, modelo) queda en el servidor; el cliente no lo necesita.
     console.error('Chat de la carta:', resultado.mensaje || 'respuesta con formato inesperado')
     return res.status(502).json({ mensaje: NO_DISPONIBLE })
+  }
+
+  // Si el modelo propuso una nota absurda, no llega al cliente.
+  if (salida.nota) {
+    const absurda = await revisarNota(salida.nota, { pedido: lineas?.map((l) => l.plato), carta: platos })
+    if (absurda) {
+      salida.nota = null
+      salida.respuesta = absurda.mensaje
+    }
   }
 
   // Al completar la comida no se repite lo que el cliente ya agregó ni se propone ninguna nota.
