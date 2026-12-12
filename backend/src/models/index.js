@@ -15,6 +15,7 @@ const Pedido = require('./Pedido')
 const DetallePedido = require('./DetallePedido')
 const Pago = require('./Pago')
 const Llamada = require('./Llamada')
+const PeticionFueraDeCarta = require('./PeticionFueraDeCarta')
 const Insumo = require('./Insumo')
 const Ingrediente = require('./Ingrediente')
 
@@ -60,6 +61,9 @@ Pago.belongsTo(Empleado, { as: 'confirmadoPor', foreignKey: 'confirmadoPorId' })
 Mesa.hasMany(Llamada, { foreignKey: { name: 'mesaId', allowNull: false } })
 Llamada.belongsTo(Mesa, { foreignKey: { name: 'mesaId', allowNull: false } })
 Llamada.belongsTo(Empleado, { as: 'atendidaPor', foreignKey: 'atendidaPorId' })
+// Lo que piden los clientes y no está en la carta: se guarda de qué mesa vino (para contar mesas distintas).
+Mesa.hasMany(PeticionFueraDeCarta, { foreignKey: { name: 'mesaId', allowNull: false }, onDelete: 'CASCADE' })
+PeticionFueraDeCarta.belongsTo(Mesa, { foreignKey: { name: 'mesaId', allowNull: false }, onDelete: 'CASCADE' })
 
 module.exports = {
   sequelize,
@@ -72,6 +76,7 @@ module.exports = {
   DetallePedido,
   Pago,
   Llamada,
+  PeticionFueraDeCarta,
   Insumo,
   Ingrediente,
 }

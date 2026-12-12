@@ -24,6 +24,7 @@ app.get('/api/salud', (req, res) => res.json({ ok: true }))
 app.use('/api/auth', require('./routes/authRoutes'))
 app.use('/api/publico', require('./routes/publicoRoutes'))
 app.use('/api/platos', require('./routes/platoRoutes'))
+app.use('/api/faltantes', require('./routes/faltanteRoutes')) // lo que piden y no está en la carta (admin)
 app.use('/api/pedidos', require('./routes/pedidoRoutes')) // cocina y mozos
 app.use('/api/llamadas', require('./routes/llamadaRoutes')) // mozos
 app.use('/api/cuentas', require('./routes/cuentaRoutes')) // caja, mozos y admin

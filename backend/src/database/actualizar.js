@@ -7,12 +7,13 @@
  *      (antes, borrarlo se llevaba también esos platos de las cuentas y los reportes).
  *   3. inventario: crea las tablas y carga los datos de ejemplo si no hay insumos.
  *   4. platos: agrega la columna "imagen" (foto de cada plato).
+ *   6. peticiones_fuera_de_carta: crea la tabla donde se guarda lo que los clientes piden y no está en la carta.
  *   5. carta: agrega los platos de la carta inicial que falten (con sus insumos y recetas).
  *      No toca los platos que ya existen, ni los que eliminaste, ni tu inventario.
  */
 require('dotenv').config({ quiet: true })
 const { DataTypes } = require('sequelize')
-const { sequelize, Plato } = require('../models')
+const { sequelize, Plato, PeticionFueraDeCarta } = require('../models')
 const cargarInventario = require('./inventario')
 const cartaBase = require('./cartaBase')
 
@@ -64,8 +65,14 @@ async function ampliarCarta() {
   console.log(`✔ ${nuevos.length} platos nuevos en la carta`)
 }
 
+async function crearPeticiones() {
+  // sync() sin opciones solo crea la tabla si falta: no toca nada más.
+  await PeticionFueraDeCarta.sync()
+}
+
 async function actualizar() {
   await protegerPlatos()
+  await crearPeticiones()
   await agregarFotos() // antes del inventario, que ya consulta los platos con su foto
   await ampliarCarta()
   const insumos = await cargarInventario()

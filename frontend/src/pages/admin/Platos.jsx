@@ -6,6 +6,7 @@
  *   - Actualizar: botón Disponible / Agotado (además, sin insumos el plato sale solo de la carta).
  *   - Fotos:      se suben desde la columna Foto (las ve el cliente en la carta).
  *   - Eliminar:   botón Eliminar, con confirmación (retira el plato sin borrar su historial).
+ *   - Sugerencias: arriba se ven los platos que los clientes pidieron y no existen (FaltantesAdmin).
  * Después de cada cambio se vuelve a llamar a cargar() para mostrar la lista actualizada.
  */
 import { useEffect, useState } from 'react'
@@ -13,6 +14,7 @@ import { Formik, Form, Field, ErrorMessage } from 'formik'
 import * as Yup from 'yup'
 import api, { mensajeDeError, soles } from '../../api'
 import FotoAdmin from '../../components/FotoAdmin'
+import FaltantesAdmin from '../../components/FaltantesAdmin'
 
 const esquema = Yup.object({
   nombre: Yup.string().required('Obligatorio'),
@@ -24,6 +26,8 @@ const esquema = Yup.object({
 export default function Platos() {
   const [platos, setPlatos] = useState([])
   const [error, setError] = useState('')
+  const [sugerido, setSugerido] = useState('') // nombre que viene de "Lo que piden y no está en la carta"
+  const [altas, setAltas] = useState(0) // cuenta los platos agregados para refrescar esa lista
 
   async function cargar() {
     try {
@@ -45,10 +49,18 @@ export default function Platos() {
     try {
       await api.post('/platos', valores)
       resetForm()
+      setSugerido('')
+      setAltas((n) => n + 1)
       cargar()
     } catch (e) {
       setError(mensajeDeError(e))
     }
+  }
+
+  // Lleva el nombre al formulario y lo muestra: solo falta la categoría y el precio.
+  function pasarAlFormulario(nombre) {
+    setSugerido(nombre)
+    document.getElementById('agregar-plato')?.scrollIntoView({ behavior: 'smooth', block: 'center' })
   }
 
   async function cambiarDisponible(plato) {
@@ -67,11 +79,14 @@ export default function Platos() {
       <h1 className="h3 mb-4">Carta</h1>
       {error && <div className="alert alert-danger">{error}</div>}
 
-      <div className="card mb-4">
+      <FaltantesAdmin version={altas} onAgregar={pasarAlFormulario} />
+
+      <div className="card mb-4" id="agregar-plato">
         <div className="card-body">
           <h2 className="h6 mb-3">Agregar plato</h2>
           <Formik
-            initialValues={{ nombre: '', categoria: '', precio: '', descripcion: '' }}
+            initialValues={{ nombre: sugerido, categoria: '', precio: '', descripcion: '' }}
+            enableReinitialize
             validationSchema={esquema}
             onSubmit={crear}
           >
