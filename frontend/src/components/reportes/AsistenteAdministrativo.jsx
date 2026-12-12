@@ -110,7 +110,7 @@ export default function AsistenteAdministrativo({ desde, hasta }) {
 
         <div className="asistente-contenido p-3" ref={contenido}>
           {turnos.length === 0 && (
-            <p className="small text-body-secondary mb-3">Pregunta cómo usar Mesa al punto o consulta ventas, platos, pérdidas y tiempos de atención.</p>
+            <p className="small text-body-secondary mb-3">Pregunta cómo usar la aplicación o consulta ventas, platos, pérdidas y tiempos de atención.</p>
           )}
 
           <div role="log" aria-label="Conversación con el asistente">

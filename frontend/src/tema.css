@@ -1,5 +1,5 @@
 /*
- * TEMA VISUAL DE MESA AL PUNTO
+ * TEMA VISUAL DE AL PUNTO
  * Paleta "carbón y ají": carbón (casi negro) para acciones y selección, ají amarillo como único
  * acento (lo que pide atención y la barra de pedido), rocoto para errores y alertas graves y un
  * verde discreto solo para estados buenos (listo, confirmado, a tiempo).
@@ -162,38 +162,16 @@ h1, .h3 { letter-spacing: -.035em; }
 .form-check-input:checked { background-color: var(--principal); border-color: var(--principal); }
 .bg-light { background-color: #f7f6f3 !important; }
 
-/* ---------- Marca ---------- */
-.marca {
-  display: inline-flex;
-  align-items: center;
-  gap: .6rem;
-  font-size: 1.15rem;
-  font-weight: 800;
-  letter-spacing: -.045em;
-  color: var(--tinta);
-  white-space: nowrap;
-}
-.marca-icono {
-  width: 2.25rem;
-  height: 2.25rem;
-  border-radius: .8rem;
-  background: var(--principal);
-  display: grid;
-  place-items: center;
-  box-shadow: inset 0 -3px 0 rgba(0, 0, 0, .12);
-}
-.marca-icono i {
-  position: relative;
-  width: 1.35rem;
-  height: .7rem;
-  border: 2px solid #fff;
-  border-radius: 1rem 1rem 0 0;
-}
-.marca-icono i::before, .marca-icono i::after { content: ''; position: absolute; background: var(--aji); border-radius: 4px; }
-.marca-icono i::before { width: 4px; height: 4px; top: -6px; left: calc(50% - 2px); }
-.marca-icono i::after { height: 2px; inset: auto -4px -5px; }
-.marca-texto { display: flex; flex-direction: column; line-height: 1.05; }
-.marca-lema { font-size: .68rem; font-weight: 550; letter-spacing: 0; color: var(--tinta-2); }
+/* ---------- Marca: plato con punto + "al punto." en serif ---------- */
+.marca { display: inline-flex; align-items: center; gap: .6rem; color: var(--tinta); white-space: nowrap; }
+.marca-icono { width: 2.4rem; height: 2.4rem; flex-shrink: 0; }
+.marca-texto { display: flex; flex-direction: column; line-height: 1; }
+.marca-nombre { font-family: 'Source Serif 4 Variable', Georgia, serif; font-size: 1.65rem; font-weight: 600; letter-spacing: -.025em; }
+.marca-punto { color: var(--aji); }
+.marca-lema { margin-top: .3rem; font-size: .7rem; font-weight: 550; color: var(--tinta-2); }
+.ingreso-personal .marca-icono { width: 3.25rem; height: 3.25rem; }
+.ingreso-personal .marca-nombre { font-size: 2.35rem; }
+.ingreso-personal .marca-lema { font-size: .8rem; }
 
 /* ---------- Estructura del personal ---------- */
 .personal { min-height: 100vh; background: var(--fondo); }

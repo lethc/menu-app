@@ -1,4 +1,4 @@
-# Mesa al punto — Pedidos y pagos desde la mesa
+# al punto — Pedidos y pagos desde la mesa
 
 Proyecto académico: sistema web para un restaurante de **3 pisos y 11 empleados** que pierde dinero por:
 
@@ -160,7 +160,7 @@ El historial simula que la terraza (3.er piso) es más lenta y pierde más clien
 
 ### Asistente administrativo
 
-En **Reportes → Asistente administrativo**, pregunta cómo usar Mesa al punto o elige un período para consultar ventas, platos, pérdidas y tiempos de atención. El backend valida el tema con OpenRouter antes de enviar las métricas agregadas para las preguntas de reportes. Configura `OPENROUTER_API_KEY` en `backend/.env` y reinicia el backend. El modelo predeterminado es `openai/gpt-4.1-mini` y se puede cambiar con `OPENROUTER_MODEL`.
+En **Reportes → Asistente administrativo**, pregunta cómo usar la aplicación o elige un período para consultar ventas, platos, pérdidas y tiempos de atención. El backend valida el tema con OpenRouter antes de enviar las métricas agregadas para las preguntas de reportes. Configura `OPENROUTER_API_KEY` en `backend/.env` y reinicia el backend. El modelo predeterminado es `openai/gpt-4.1-mini` y se puede cambiar con `OPENROUTER_MODEL`.
 
 Para ensayarlo con datos ficticios en Windows, usa la base `menu_app_asistente_demo`. Si necesitas crearla de nuevo, ejecuta `source database/setup-asistente-demo.sql` como administrador de MariaDB desde `backend`, después del `setup.sql` habitual. En PowerShell, desde `backend`, ejecuta lo siguiente:
 
